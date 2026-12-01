@@ -141,8 +141,33 @@ async def _run_scan(task: Task, session: AsyncSession, control: TaskControl) -> 
     return await scan_library(session, lib, progress_cb=control.progress_cb)
 
 
+async def _run_index(task: Task, session: AsyncSession, control: TaskControl) -> dict:
+    """建立向量索引任务。"""
+    from app.services.index import build_index
+
+    library_id = uuid.UUID(task.payload["library_id"])
+    return await build_index(session, library_id, progress_cb=control.progress_cb)
+
+
+async def _run_enhance(task: Task, session: AsyncSession, control: TaskControl) -> dict:
+    """AI 批量打标/描述/大纲任务。"""
+    from app.services.enhance import enhance_batch
+
+    payload = task.payload
+    return await enhance_batch(
+        session,
+        uuid.UUID(payload["library_id"]),
+        payload["kind"],
+        file_ids=[uuid.UUID(f) for f in payload.get("file_ids") or []],
+        chat_config_id=uuid.UUID(payload["config_id"]) if payload.get("config_id") else None,
+        progress_cb=control.progress_cb,
+    )
+
+
 TASK_HANDLERS: dict[str, Callable[[Task, AsyncSession, TaskControl], Coroutine]] = {
     "scan_library": _run_scan,
+    "index_library": _run_index,
+    "enhance_library": _run_enhance,
 }
 
 

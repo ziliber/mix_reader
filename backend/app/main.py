@@ -25,6 +25,12 @@ async def lifespan(app: FastAPI):
     settings.data_dir_path.mkdir(parents=True, exist_ok=True)
     # 容器/全新 DB：启动时自动把 schema 迁移到 head，保证「启动即就绪」。
     run_migrations()
+    # 种子预设提示词（幂等）
+    from app.core.db import SessionLocal
+    from app.services.ai_client import seed_default_prompts
+
+    async with SessionLocal() as seed_session:
+        await seed_default_prompts(seed_session)
     logger.info(
         "startup",
         app=settings.app_name,
