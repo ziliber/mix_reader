@@ -164,10 +164,24 @@ async def _run_enhance(task: Task, session: AsyncSession, control: TaskControl) 
     )
 
 
+async def _run_convert(task: Task, session: AsyncSession, control: TaskControl) -> dict:
+    """单个文件格式转换任务。"""
+    from app.services import convert as convert_svc
+
+    return await convert_svc.convert_file(
+        session,
+        uuid.UUID(task.payload["file_id"]),
+        preset=task.payload.get("preset"),
+        to_ext=task.payload.get("to_ext"),
+        progress_cb=control.progress_cb,
+    )
+
+
 TASK_HANDLERS: dict[str, Callable[[Task, AsyncSession, TaskControl], Coroutine]] = {
     "scan_library": _run_scan,
     "index_library": _run_index,
     "enhance_library": _run_enhance,
+    "convert_file": _run_convert,
 }
 
 

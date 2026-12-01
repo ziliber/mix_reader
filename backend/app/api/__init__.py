@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.ai import router as ai_router
+from app.api.convert import router as convert_router
 from app.api.copies import router as copies_router
 from app.api.files import router as files_router
 from app.api.health import router as health_router
@@ -16,6 +17,4 @@ api_router.include_router(copies_router)
 api_router.include_router(organization_router)
 api_router.include_router(tasks_router)
 api_router.include_router(ai_router)
-
-# 后续各 feature 在此聚合：
-# convert / mcp
+api_router.include_router(convert_router)
