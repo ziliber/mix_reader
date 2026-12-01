@@ -183,3 +183,43 @@ async def test_novel_convert_txt_source(tmp_path):
             await session.execute(delete(File).where(File.id == f.id))
             await session.execute(delete(Library).where(Library.id == lib.id))
             await session.commit()
+
+# ---------------- M8: Skill zip 包 ----------------
+
+class TestSkillBundle:
+    def test_zip_structure_and_dynamic_url(self):
+        import io
+        import zipfile
+
+        from app.services.skill_bundle import build_skill_zip
+
+        data = build_skill_zip("http://example.com:8100")
+        z = zipfile.ZipFile(io.BytesIO(data))
+        names = set(z.namelist())
+        assert {"SKILL.md", "mcp-config.json", "README.md"} <= names
+
+        import json
+
+        cfg = json.loads(z.read("mcp-config.json"))
+        assert cfg["mcpServers"]["mix-reader"]["url"] == "http://example.com:8100/api/mcp"
+
+        sk = z.read("SKILL.md").decode()
+        assert "search_novels" in sk
+        assert "create_excerpt_copy" in sk
+        assert "禁止删除" in sk or "删除" in sk
+
+    def test_zip_endpoint(self, tmp_path):
+        from httpx import ASGITransport, AsyncClient
+
+        from app.main import app
+
+        async def go():
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+                r = await c.get("/api/skill/zip")
+                assert r.status_code == 200
+                assert "application/zip" in r.headers.get("content-type", "")
+                assert len(r.content) > 100
+
+        import asyncio
+
+        asyncio.run(go())

@@ -7,6 +7,7 @@ from app.api.files import router as files_router
 from app.api.health import router as health_router
 from app.api.libraries import router as libraries_router
 from app.api.organization import router as organization_router
+from app.api.skill import router as skill_router
 from app.api.tasks import router as tasks_router
 
 api_router = APIRouter()
@@ -18,3 +19,4 @@ api_router.include_router(organization_router)
 api_router.include_router(tasks_router)
 api_router.include_router(ai_router)
 api_router.include_router(convert_router)
+api_router.include_router(skill_router)
