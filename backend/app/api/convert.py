@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
@@ -113,5 +114,9 @@ async def artifact_stream(copy_id: uuid.UUID, session: AsyncSession = Depends(ge
     return StreamingResponse(
         gen(),
         media_type=mime,
-        headers={"Content-Disposition": f'inline; filename*=UTF-8\'\'{display}'},
+        headers={
+            "Content-Disposition": (
+                f"inline; filename*=UTF-8''{quote(display)}; filename=\"artifact\""
+            )
+        },
     )
