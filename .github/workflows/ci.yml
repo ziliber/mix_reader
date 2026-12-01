@@ -49,7 +49,8 @@ jobs:
       - name: Build image
         run: docker build -f docker/Dockerfile -t mix-reader:ci .
 
-  # 每次推送到 main 即构建并推送 Docker Hub + GHCR 的 latest 镜像（多架构）。
+  # 每次推送到 main 即构建并推送 Docker Hub + GHCR 的 dev 镜像（多架构）。
+  # latest 仅在打 tag 发布时推送（见 release.yml），指向最近一次版本发布。
   # 需要仓库 Secrets：DOCKERHUB_USERNAME（Docker Hub 用户名）、DOCKERHUB_TOKEN（Access Token）。
   docker-push:
     needs: [backend, frontend, docker-smoke]
@@ -89,7 +90,7 @@ jobs:
             docker.io/${{ secrets.DOCKERHUB_USERNAME }}/mix-reader
             ghcr.io/${{ github.repository }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=dev,enable={{is_default_branch}}
             type=sha
 
       - name: Build and push

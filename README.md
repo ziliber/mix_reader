@@ -39,8 +39,10 @@ docker run -p 8100:8100 -v mix-data:/app/data mix-reader
 
 | 触发时机 | 工作流 | 推送的镜像标签 |
 |----------|--------|----------------|
-| 推送到 `main` 分支 | `ci.yml` | `latest`、`<commit-sha>` |
-| 打版本标签 `v1.2.3` | `release.yml` | `1.2.3`、`1.2`、`latest` |
+| 推送到 `main` 分支 | `ci.yml` | `dev`、`<commit-sha>`（持续开发版） |
+| 打版本标签 `v1.2.3` | `release.yml` | `1.2.3`、`1.2`、`latest`（`latest` 指向最近一次发布） |
+
+> 标签语义：`dev` = main 最新开发构建；`latest` = 最近一个打了 tag 的稳定发布。
 
 推送目标：**Docker Hub**（`docker.io/<你的用户名>/mix-reader`）+ **GHCR**（`ghcr.io/<你的github用户名>/mix-reader`）各一份。
 
