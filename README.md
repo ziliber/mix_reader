@@ -33,6 +33,44 @@ docker build -f docker/Dockerfile -t mix-reader .
 docker run -p 8100:8100 -v mix-data:/app/data mix-reader
 ```
 
+## 自动构建与发布（GitHub Actions → Docker Hub / GHCR）
+
+项目已内置 GitHub Actions 工作流，**push 即自动构建并推送多架构镜像**（`linux/amd64` + `linux/arm64`）：
+
+| 触发时机 | 工作流 | 推送的镜像标签 |
+|----------|--------|----------------|
+| 推送到 `main` 分支 | `ci.yml` | `latest`、`<commit-sha>` |
+| 打版本标签 `v1.2.3` | `release.yml` | `1.2.3`、`1.2`、`latest` |
+
+推送目标：**Docker Hub**（`docker.io/<你的用户名>/mix-reader`）+ **GHCR**（`ghcr.io/<你的github用户名>/mix-reader`）各一份。
+
+### 首次配置（只需一次）
+
+1. **建 Docker Hub 账号并创建 Access Token**：
+   - 登录 https://hub.docker.com → 右上角头像 → **Account Settings → Security → New Access Token**（建议 `Read/Write/Delete` 权限，给该 token 起名如 `github-actions`）→ 复制生成的 token 串。
+
+2. **在 GitHub 仓库设置两个 Secrets**（仓库页 → **Settings → Secrets and variables → Actions → New repository secret**）：
+   - `DOCKERHUB_USERNAME` = 你的 Docker Hub 用户名
+   - `DOCKERHUB_TOKEN` = 上一步创建的 Access Token
+
+> GHCR 侧无需额外配置，`GITHUB_TOKEN` 由 GitHub 自动提供；若 GHCR 镜像首次被拉取时需要设为公开，可在 https://github.com/users/<你的用户名>/packages 里将包可见性改为 Public。
+
+### 日常触发
+
+```bash
+git push origin main            # 自动构建并推送 latest
+git tag v1.0.0 && git push --tags   # 自动构建并推送版本号镜像
+```
+
+拉取镜像运行：
+
+```bash
+docker pull docker.io/<你的用户名>/mix-reader:latest
+docker run -p 8100:8100 -e AUTH_USERNAME=admin -e AUTH_PASSWORD=你的密码 -v mix-data:/app/data docker.io/<你的用户名>/mix-reader:latest
+```
+
+> 工作流定义见 `.github/workflows/ci.yml`（push 构建+推送）与 `release.yml`（tag 版本发布）。测试通过后若不想每次 push 都推送镜像，可把 `ci.yml` 的 `docker-push` job 移除。
+
 ## 单用户鉴权（可选）
 
 项目为单用户个人使用，**不提供**用户管理 / 注册 / 多租户。set配置 `AUTH_USERNAME` 与 `AUTH_PASSWORD`（两者都非空才启用）即开启 Basic Auth，保护 `/api` 全部接口（含 MCP、格式转换、AI）：

@@ -32,6 +32,10 @@ jobs:
           images: |
             docker.io/${{ secrets.DOCKERHUB_USERNAME }}/mix-reader
             ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=true
 
       - name: Build and push
         uses: docker/build-push-action@v6
