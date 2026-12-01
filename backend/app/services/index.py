@@ -45,7 +45,8 @@ async def _collect_units(session: AsyncSession, lib: Library, ic: IndexConfig) -
         for f in rows:
             if include_all or str(f.id) in scope_files:
                 try:
-                    text = load_novel_text(lib, f, simplify=True).text
+                    novel = load_novel_text(lib, f, simplify=True)
+                    text = "\n".join(novel.paragraphs)
                 except Exception as exc:  # 个别文件读取失败不阻断整批
                     logger.warning("index_skip_file", file=f.path, error=str(exc))
                     continue
@@ -54,8 +55,8 @@ async def _collect_units(session: AsyncSession, lib: Library, ic: IndexConfig) -
     if include_all or scope_copies:
         # 副本按 root_file 归属库过滤，避免跨库串数据
         lib_file_ids = {
-            str(f.id)
-            for f in (
+            str(fid)
+            for fid in (
                 await session.execute(
                     select(File.id).where(File.library_id == lib.id)
                 )

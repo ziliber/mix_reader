@@ -38,7 +38,12 @@ async def search_library(
         raise BadRequestError("未配置 embedding 模型")
 
     vector = await embed_text(ai, query)
-    return vector_store.search_vectors(library_id, vector, top_k=top_k)
+    hits = vector_store.search_vectors(library_id, vector, top_k=top_k)
+    # 不向前端泄露原始向量
+    for h in hits:
+        h.pop("vector", None)
+        h.pop("id", None)
+    return hits
 
 
 async def ask_novel(
