@@ -15,11 +15,13 @@ import { CreateCopyDialog, type CreateCopyIntent } from '@/features/copies/Creat
 import { useCopyDetail } from '@/features/copies/queries'
 import type { CopyDraft } from '@/features/copies/types'
 import { useFile, useUpdateFile } from '@/features/library/queries'
+import { useAddHistory } from '@/features/organization/queries'
+import { TagManageDialog } from '@/features/organization/TagManageDialog'
 import { ImageViewer } from '@/features/reader/ImageViewer'
 import { NovelReader } from '@/features/reader/NovelReader'
 import { VideoPlayer } from '@/features/reader/VideoPlayer'
 import { useIsNarrow } from '@/hooks/useMediaQuery'
-import type { CopyItem, FileItem } from '@/lib/api'
+import type { CopyItem, FileItem, TagTarget } from '@/lib/api'
 import { defaultLibrarySearch } from '@/lib/search'
 import { MEDIA_LABELS } from '@/lib/utils'
 
@@ -29,12 +31,28 @@ export function ReaderPage() {
   const navigate = useNavigate({ from: '/reader/$fileId' })
   const { data: file, isLoading } = useFile(fileId)
   const update = useUpdateFile()
+  const addHistory = useAddHistory()
   const { open } = useContextMenu()
   const narrow = useIsNarrow()
   const [descOpen, setDescOpen] = React.useState(false)
   const [descText, setDescText] = React.useState('')
   const [sidebarOpen, setSidebarOpen] = React.useState(true)
   const [intent, setIntent] = React.useState<CreateCopyIntent | null>(null)
+  const [tagTarget, setTagTarget] = React.useState<{ target: TagTarget; title: string } | null>(null)
+
+  // 记录阅读历史：打开文件时写入一次
+  const histRef = React.useRef<string | null>(null)
+  React.useEffect(() => {
+    if (!file) return
+    const key = `${file.id}:${search.copyId || ''}`
+    if (histRef.current === key) return
+    histRef.current = key
+    addHistory.mutate({
+      target_type: search.copyId ? 'copy' : 'file',
+      target_id: search.copyId || file.id,
+      position: { p: search.p },
+    })
+  }, [file, search.copyId, search.p, addHistory])
 
   const activeCopyId = search.copyId
   const { data: activeCopy } = useCopyDetail(activeCopyId || undefined)
@@ -90,7 +108,14 @@ export function ReaderPage() {
       {
         label: '打标签',
         icon: <Star className="size-4" />,
-        disabled: true, // M4
+        onSelect: () =>
+          setTagTarget({
+            target: {
+              target_type: activeCopy ? 'copy' : 'file',
+              target_id: activeCopy ? activeCopy.id : file.id,
+            },
+            title: activeCopy?.title ?? file.name,
+          }),
       },
       {
         label: '显示 / 隐藏副本栏',
@@ -219,6 +244,15 @@ export function ReaderPage() {
           <Button onClick={() => { update.mutate({ id: file.id, data: { description: descText } }); setDescOpen(false) }}>保存</Button>
         </div>
       </Dialog>
+
+      {tagTarget && (
+        <TagManageDialog
+          open={!!tagTarget}
+          onClose={() => setTagTarget(null)}
+          target={tagTarget.target}
+          title={tagTarget.title}
+        />
+      )}
     </div>
   )
 }

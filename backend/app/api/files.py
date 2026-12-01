@@ -78,44 +78,49 @@ async def get_file(file_id: uuid.UUID, session: AsyncSession = Depends(get_db)):
     return _out(f, cc)
 
 
-@router.api_route(
-    "/{file_id}/content", methods=["GET", "HEAD"], include_in_schema=True
-)
+@router.get("/{file_id}/content", include_in_schema=True)
 async def file_content(
     file_id: uuid.UUID,
     request: Request,
     session: AsyncSession = Depends(get_db),
 ):
     """二进制内容流，支持 HTTP Range（视频拖动 / 浏览器分段加载）。"""
+    return await _content_response(file_id, request, session)
+
+
+@router.head("/{file_id}/content", include_in_schema=False)
+async def file_content_head(
+    file_id: uuid.UUID,
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+):
+    """HEAD：只返回头部，便于探测资源是否可达 / 获取大小范围。"""
+    return await _content_response(file_id, request, session)
+
+
+async def _content_response(file_id, request, session):
     f, _ = await _get(session, file_id)
     lib = await _lib(session, f)
     if lib is None:
         raise NotFoundError("Library not found")
     size = content_svc.stat_size(lib, f)
     mime = content_svc.guess_mime(f.name)
-    rng = content_svc.parse_range(request.headers.get("range"), size)
     disp = f"inline; filename*=UTF-8''{quote(f.name)}"
-
-    if rng is None:
-        start, end, status = 0, max(size - 1, 0), 200
-        length = size
-    else:
-        start, end = rng
-        status = 206
-        length = end - start + 1
-
-    headers = {
-        "Accept-Ranges": "bytes",
-        "Content-Length": str(length),
-        "Content-Disposition": disp,
-        "Cache-Control": "private, max-age=3600",
-    }
-    if status == 206:
-        headers["Content-Range"] = f"bytes {start}-{end}/{size}"
-
+    length = size
+    status = 200
+    start, end = 0, max(size - 1, 0)
+    headers = {"Accept-Ranges": "bytes", "Content-Length": str(length),
+               "Content-Disposition": disp, "Cache-Control": "private, max-age=3600"}
+    if request.method != "HEAD":
+        rng = content_svc.parse_range(request.headers.get("range"), size)
+        if rng is not None:
+            start, end = rng
+            status = 206
+            length = end - start + 1
+            headers["Content-Length"] = str(length)
+            headers["Content-Range"] = f"bytes {start}-{end}/{size}"
     if request.method == "HEAD":
         return Response(status_code=status, media_type=mime, headers=headers)
-
     return StreamingResponse(
         content_svc.iter_file_range(lib, f, start, end),
         status_code=status,

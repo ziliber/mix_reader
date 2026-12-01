@@ -19,6 +19,8 @@ import {
   useUpdateFile,
 } from '@/features/library/queries'
 import { useFileContextMenu } from '@/features/library/useFileContextMenu'
+import { CollectionPickerDialog } from '@/features/organization/CollectionPickerDialog'
+import { TagManageDialog } from '@/features/organization/TagManageDialog'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { contentUrl, type FileItem } from '@/lib/api'
 import { defaultReaderSearch } from '@/lib/search'
@@ -45,6 +47,8 @@ export function LibraryPage() {
   const [describeTarget, setDescribeTarget] = React.useState<FileItem | null>(null)
   const [renameTarget, setRenameTarget] = React.useState<FileItem | null>(null)
   const [deleteTarget, setDeleteTarget] = React.useState<FileItem | null>(null)
+  const [tagTarget, setTagTarget] = React.useState<FileItem | null>(null)
+  const [collectTarget, setCollectTarget] = React.useState<FileItem | null>(null)
   const [descText, setDescText] = React.useState('')
   const [renameText, setRenameText] = React.useState('')
   const [physical, setPhysical] = React.useState(false)
@@ -105,6 +109,8 @@ export function LibraryPage() {
       setDeleteTarget(f)
       setPhysical(false)
     },
+    onTag: (f) => setTagTarget(f),
+    onCollect: (f) => setCollectTarget(f),
   })
 
   const setSearch = (patch: Partial<typeof search>) =>
@@ -281,6 +287,26 @@ export function LibraryPage() {
           </Button>
         </div>
       </Dialog>
+
+      {/* 打标签 */}
+      {tagTarget && (
+        <TagManageDialog
+          open={!!tagTarget}
+          onClose={() => setTagTarget(null)}
+          target={{ target_type: 'file', target_id: tagTarget.id }}
+          title={tagTarget.name}
+        />
+      )}
+
+      {/* 加入收藏集合 */}
+      {collectTarget && (
+        <CollectionPickerDialog
+          open={!!collectTarget}
+          onClose={() => setCollectTarget(null)}
+          target={{ target_type: 'file', target_id: collectTarget.id }}
+          title={collectTarget.name}
+        />
+      )}
     </div>
   )
 }

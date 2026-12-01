@@ -14,6 +14,8 @@ interface Options {
   onDescribe?: (f: FileItem) => void
   onRename?: (f: FileItem) => void
   onDelete?: (f: FileItem) => void
+  onTag?: (f: FileItem) => void
+  onCollect?: (f: FileItem) => void
 }
 
 /** 统一封装文件列表/阅读器的右键命令。占位项在后续里程碑接入真实能力。 */
@@ -44,12 +46,12 @@ export function useFileContextMenu(opts: Options = {}) {
         {
           label: '打标签',
           icon: <Star className="size-4" />,
-          disabled: true, // M4
+          onSelect: () => opts.onTag?.(f),
         },
         {
           label: '加入收藏集合',
           icon: <Bookmark className="size-4" />,
-          disabled: true, // M4
+          onSelect: () => opts.onCollect?.(f),
         },
         { label: '', separator: true },
         {

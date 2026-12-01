@@ -4,8 +4,12 @@ import { AppShell } from '@/components/AppShell'
 import { HelpPage } from '@/features/help/HelpPage'
 import { HomePage } from '@/features/home/HomePage'
 import { LibraryPage } from '@/features/library/LibraryPage'
+import { CollectionsPage } from '@/features/organization/CollectionsPage'
+import { OrganizationPage } from '@/features/organization/OrganizationPage'
 import { ReaderPage } from '@/features/reader/ReaderPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { SplitPage } from '@/features/split/SplitPage'
+import { TasksPage } from '@/features/tasks/TasksPage'
 import { librarySearchSchema, readerSearchSchema } from '@/lib/search'
 
 const rootRoute = createRootRoute({
@@ -38,6 +42,30 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 })
 
+const organizeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/organize',
+  component: OrganizationPage,
+})
+
+const collectionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/collections',
+  component: CollectionsPage,
+})
+
+const tasksRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/tasks',
+  component: TasksPage,
+})
+
+const splitRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/split',
+  component: SplitPage,
+})
+
 const helpRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/help',
@@ -49,6 +77,10 @@ const routeTree = rootRoute.addChildren([
   libraryRoute,
   readerRoute,
   settingsRoute,
+  organizeRoute,
+  collectionsRoute,
+  tasksRoute,
+  splitRoute,
   helpRoute,
 ])
 

@@ -270,3 +270,172 @@ export const copiesApi = {
     apiFetch<CopyDetail>(`/copies/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   remove: (id: string) => apiFetch<void>(`/copies/${id}`, { method: 'DELETE' }),
 }
+
+// ---------- Tags ----------
+export type TargetType = 'file' | 'copy'
+
+export interface Tag {
+  id: string
+  name: string
+  color: string | null
+  usage_count: number
+}
+
+export interface TagList {
+  items: Tag[]
+  total: number
+}
+
+export interface TagTarget {
+  target_type: TargetType
+  target_id: string
+}
+
+export interface TagTargetOut extends TagTarget {
+  title: string | null
+  media_type: string | null
+}
+
+export const tagsApi = {
+  list: () => apiFetch<TagList>('/tags'),
+  create: (data: { name: string; color?: string }) =>
+    apiFetch<Tag>('/tags', { method: 'POST', body: JSON.stringify(data) }),
+  remove: (id: string) => apiFetch<void>(`/tags/${id}`, { method: 'DELETE' }),
+  attach: (id: string, target: TagTarget) =>
+    apiFetch<{ attached: boolean }>(`/tags/${id}/attach`, {
+      method: 'POST',
+      body: JSON.stringify(target),
+    }),
+  detach: (id: string, target: TagTarget) =>
+    apiFetch<void>(`/tags/${id}/attach`, { method: 'DELETE', body: JSON.stringify(target) }),
+  targets: (id: string) => apiFetch<TagTargetOut[]>(`/tags/${id}/targets`),
+}
+
+// ---------- Collections ----------
+export interface Collection {
+  id: string
+  name: string
+  description: string | null
+  item_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface CollectionItem {
+  id: string
+  collection_id: string
+  target_type: TargetType
+  target_id: string
+  position: number
+  title: string | null
+}
+
+export const collectionsApi = {
+  list: () => apiFetch<Collection[]>('/collections'),
+  create: (data: { name: string; description?: string }) =>
+    apiFetch<Collection>('/collections', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: { name?: string; description?: string }) =>
+    apiFetch<Collection>(`/collections/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  remove: (id: string) => apiFetch<void>(`/collections/${id}`, { method: 'DELETE' }),
+  items: (id: string) => apiFetch<CollectionItem[]>(`/collections/${id}/items`),
+  addItem: (id: string, item: TagTarget & { position?: number }) =>
+    apiFetch<CollectionItem>(`/collections/${id}/items`, {
+      method: 'POST',
+      body: JSON.stringify(item),
+    }),
+  removeItem: (id: string, item: TagTarget) =>
+    apiFetch<void>(`/collections/${id}/items`, {
+      method: 'DELETE',
+      body: JSON.stringify(item),
+    }),
+}
+
+// ---------- Favorites / History / Config ----------
+export interface Favorite {
+  target_type: TargetType
+  target_id: string
+  title: string
+  media_type: string | null
+}
+
+export interface HistoryItem {
+  id: string
+  target_type: TargetType
+  target_id: string
+  position: Record<string, unknown>
+  visited_at: string
+  title: string | null
+}
+
+export const orgApi = {
+  favorites: () => apiFetch<Favorite[]>('/favorites'),
+  history: () => apiFetch<HistoryItem[]>('/history'),
+  addHistory: (item: TagTarget & { position?: Record<string, unknown> }) =>
+    apiFetch<HistoryItem>('/history', { method: 'POST', body: JSON.stringify(item) }),
+  clearHistory: () => apiFetch<void>('/history', { method: 'DELETE' }),
+  config: () => apiFetch<Config>('/config'),
+  updateConfig: (data: Partial<Config>) =>
+    apiFetch<Config>('/config', { method: 'PUT', body: JSON.stringify(data) }),
+}
+
+export interface Config {
+  history_limit: number
+  auto_simplify: boolean
+  default_sort: string
+}
+
+export const configApi = {
+  get: () => apiFetch<Config>('/config'),
+  update: (data: Partial<Config>) =>
+    apiFetch<Config>('/config', { method: 'PUT', body: JSON.stringify(data) }),
+}
+
+// ---------- Tasks ----------
+export type TaskStatus =
+  | 'queued' | 'running' | 'pausing' | 'cancelling' | 'paused'
+  | 'succeeded' | 'failed' | 'cancelled'
+
+export interface TaskItem {
+  id: string
+  type: string
+  payload: Record<string, unknown>
+  status: TaskStatus
+  stage: string
+  progress: number
+  error: string | null
+  attempt: number
+  max_attempts: number
+  cancel_requested: boolean
+  pause_requested: boolean
+  started_at: string | null
+  finished_at: string | null
+  created_at: string
+}
+
+export interface TaskList {
+  items: TaskItem[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export interface TaskActionReturn {
+  id: string
+  status: TaskStatus
+  action: string
+}
+
+export const tasksApi = {
+  list: (q: { status?: string; type?: string; limit?: number; offset?: number } = {}) =>
+    apiFetch<TaskList>(`/tasks${queryString(q)}`),
+  create: (data: { type: string; payload?: Record<string, unknown>; max_attempts?: number }) =>
+    apiFetch<TaskItem>('/tasks', { method: 'POST', body: JSON.stringify(data) }),
+  get: (id: string) => apiFetch<TaskItem>(`/tasks/${id}`),
+  pause: (id: string) => apiFetch<TaskActionReturn>(`/tasks/${id}/pause`, { method: 'POST' }),
+  cancel: (id: string) => apiFetch<TaskActionReturn>(`/tasks/${id}/cancel`, { method: 'POST' }),
+  resume: (id: string) => apiFetch<TaskActionReturn>(`/tasks/${id}/resume`, { method: 'POST' }),
+  retry: (id: string) => apiFetch<TaskActionReturn>(`/tasks/${id}/retry`, { method: 'POST' }),
+  streamUrl: () => `${BASE_URL}/tasks/stream`,
+}
+
+export { BASE_URL }

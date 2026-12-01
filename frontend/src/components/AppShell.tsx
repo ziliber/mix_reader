@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
-import { BookOpen, HelpCircle, Menu, Moon, Settings, Sun, X } from 'lucide-react'
+import { Columns3, Bookmark, BookOpen, HelpCircle, ListChecks, Menu, Moon, Settings, Star, Sun, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { ContextMenuProvider } from '@/components/ui/context-menu'
@@ -63,6 +63,34 @@ export function AppShell() {
                 onClick={() => narrow && setSidebar(false)}
               >
                 阅读库
+              </Link>
+              <Link
+                to="/split"
+                className="flex items-center gap-2 rounded-md px-3 py-2 hover:bg-accent"
+                onClick={() => narrow && setSidebar(false)}
+              >
+                <Columns3 className="size-4" /> 分屏
+              </Link>
+              <Link
+                to="/organize"
+                className="flex items-center gap-2 rounded-md px-3 py-2 hover:bg-accent"
+                onClick={() => narrow && setSidebar(false)}
+              >
+                <Star className="size-4" /> 收藏中心
+              </Link>
+              <Link
+                to="/collections"
+                className="flex items-center gap-2 rounded-md px-3 py-2 hover:bg-accent"
+                onClick={() => narrow && setSidebar(false)}
+              >
+                <Bookmark className="size-4" /> 收藏集合
+              </Link>
+              <Link
+                to="/tasks"
+                className="flex items-center gap-2 rounded-md px-3 py-2 hover:bg-accent"
+                onClick={() => narrow && setSidebar(false)}
+              >
+                <ListChecks className="size-4" /> 任务中心
               </Link>
               <Link
                 to="/help"
