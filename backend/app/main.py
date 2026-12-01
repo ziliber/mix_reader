@@ -12,6 +12,7 @@ from app.api.health import router as health_router
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
+from app.core.migrate import run_migrations
 from app.workers.runner import worker_loop
 
 logger = structlog.get_logger()
@@ -22,6 +23,8 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     configure_logging(settings.log_level)
     settings.data_dir_path.mkdir(parents=True, exist_ok=True)
+    # 容器/全新 DB：启动时自动把 schema 迁移到 head，保证「启动即就绪」。
+    run_migrations()
     logger.info(
         "startup",
         app=settings.app_name,

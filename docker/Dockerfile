@@ -29,6 +29,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=backend-builder /app/.venv /app/.venv
 COPY backend/app /app/app
+COPY backend/migrations /app/migrations
 COPY --from=frontend-builder /web/dist /app/app/static
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
