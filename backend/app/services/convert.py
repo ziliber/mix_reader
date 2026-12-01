@@ -94,6 +94,8 @@ async def _convert_novel(
     await asyncio.to_thread(
         _write_bytes, fs, abs_out, out_text.encode("utf-8"), out_rel
     )
+    if progress_cb is not None:
+        progress_cb(2, 3)  # 文本已写出
     return ConvertResult(
         artifact_rel=out_rel,
         size=len(out_text.encode("utf-8")),
@@ -205,7 +207,7 @@ async def _run_ffmpeg(cmd: list[str], f: File, progress_cb=None) -> None:
         raise BadRequestError(f"ffmpeg 转换失败 (exit {code}): {last_line}")
 
     if progress_cb is not None:
-        await progress_cb(1.0, stage="convert")
+        progress_cb(2, 3)  # 媒体转换已执行完毕
 
 
 # ---------------- 副本创建与主入口 ----------------
@@ -253,7 +255,7 @@ async def convert_file(
         pass
 
     if progress_cb is not None:
-        await progress_cb(0.0, stage="plan")
+        progress_cb(1, 3)  # 已进入转换执行
 
     # 产物路径（新增不覆盖）
     out_rel = plan_output_relpath(lib, f, preset=plan["preset"], target_ext=plan["target_ext"])
@@ -286,7 +288,7 @@ async def convert_file(
     await session.refresh(copy)
 
     if progress_cb is not None:
-        await progress_cb(1.0, stage="done")
+        progress_cb(3, 3)  # 完成
 
     return {
         "copy_id": str(copy.id),
