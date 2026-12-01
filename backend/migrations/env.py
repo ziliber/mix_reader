@@ -14,6 +14,7 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 settings = get_settings()
+settings.data_dir_path.mkdir(parents=True, exist_ok=True)
 url = (
     settings.database_url.replace("sqlite+aiosqlite", "sqlite")
     .replace("postgresql+asyncpg", "postgresql")

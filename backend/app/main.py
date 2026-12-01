@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from app.api.health import router as health_router
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
+from app.workers.runner import worker_loop
 
 logger = structlog.get_logger()
 
@@ -26,7 +28,13 @@ async def lifespan(app: FastAPI):
         version=settings.app_version,
         database_url=settings.database_url,
     )
-    yield
+    stop = asyncio.Event()
+    worker = asyncio.create_task(worker_loop(stop))
+    try:
+        yield
+    finally:
+        stop.set()
+        worker.cancel()
     logger.info("shutdown")
 
 

@@ -12,6 +12,10 @@ dependencies = [
     "pydantic",
     "pydantic-settings",
     "structlog",
+    "fsspec",
+    "smbprotocol",
+    "webdav4[fsspec]",
+    "watchdog",
 ]
 
 [dependency-groups]
@@ -34,9 +38,13 @@ default = true
 [tool.ruff]
 target-version = "py313"
 line-length = 100
+# alembic autogenerate 产物不纳入 lint。
+exclude = ["migrations"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
+# B008：FastAPI 的 Depends 在参数默认值中为标准用法，予以豁免。
+ignore = ["B008"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
