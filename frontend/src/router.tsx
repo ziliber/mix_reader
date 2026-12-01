@@ -1,6 +1,7 @@
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
 
 import { AppShell } from '@/components/AppShell'
+import { AISettingsPage } from '@/features/ai/AISettingsPage'
 import { HelpPage } from '@/features/help/HelpPage'
 import { HomePage } from '@/features/home/HomePage'
 import { LibraryPage } from '@/features/library/LibraryPage'
@@ -42,6 +43,12 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 })
 
+const aiSettingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/ai',
+  component: AISettingsPage,
+})
+
 const organizeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/organize',
@@ -77,6 +84,7 @@ const routeTree = rootRoute.addChildren([
   libraryRoute,
   readerRoute,
   settingsRoute,
+  aiSettingsRoute,
   organizeRoute,
   collectionsRoute,
   tasksRoute,

@@ -438,4 +438,118 @@ export const tasksApi = {
   streamUrl: () => `${BASE_URL}/tasks/stream`,
 }
 
+// ---------- AI ----------
+export interface AIConfigItem {
+  id: string
+  name: string
+  base_url: string
+  model: string
+  params: Record<string, unknown>
+  purpose: 'chat' | 'embedding'
+  has_api_key: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface AIConfigIn {
+  name: string
+  base_url: string
+  api_key?: string
+  model: string
+  params?: Record<string, unknown>
+  purpose: 'chat' | 'embedding'
+}
+
+export interface PromptTemplateItem {
+  id: string
+  key: string
+  content: string
+  description: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface IndexConfigItem {
+  id: string
+  library_id: string
+  embedding_config_id: string | null
+  chunk_size: number
+  chunk_overlap: number
+  batch_size: number
+  concurrency: number
+  max_retries: number
+  scope: Record<string, unknown>
+  status: string
+  created_at: string
+  updated_at: string
+}
+
+export interface SearchHit {
+  file_id: string | null
+  copy_id: string | null
+  title: string
+  text: string
+  chunk_index: number
+  score: number
+}
+
+export interface SearchResult {
+  query: string
+  hits: SearchHit[]
+}
+
+export const aiApi = {
+  // 模型配置
+  configs: () => apiFetch<AIConfigItem[]>('/ai/configs'),
+  createConfig: (data: AIConfigIn) =>
+    apiFetch<AIConfigItem>('/ai/configs', { method: 'POST', body: JSON.stringify(data) }),
+  updateConfig: (id: string, data: Partial<AIConfigIn & { api_key?: string }>) =>
+    apiFetch<AIConfigItem>(`/ai/configs/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  removeConfig: (id: string) => apiFetch<void>(`/ai/configs/${id}`, { method: 'DELETE' }),
+  // 提示词
+  prompts: () => apiFetch<PromptTemplateItem[]>('/ai/prompts'),
+  updatePrompt: (key: string, data: { content?: string; description?: string }) =>
+    apiFetch<PromptTemplateItem>(`/ai/prompts/${key}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  createPrompt: (data: { key: string; content: string; description?: string }) =>
+    apiFetch<PromptTemplateItem>('/ai/prompts', { method: 'POST', body: JSON.stringify(data) }),
+  removePrompt: (key: string) => apiFetch<void>(`/ai/prompts/${key}`, { method: 'DELETE' }),
+  // 索引配置
+  indexConfig: (libraryId: string) =>
+    apiFetch<IndexConfigItem | null>(`/index/config?library_id=${libraryId}`),
+  createIndexConfig: (data: {
+    library_id: string
+    embedding_config_id: string
+    chunk_size?: number
+    chunk_overlap?: number
+    batch_size?: number
+    concurrency?: number
+    max_retries?: number
+    scope?: Record<string, unknown>
+  }) => apiFetch<IndexConfigItem>('/index/config', { method: 'POST', body: JSON.stringify(data) }),
+  updateIndexConfig: (id: string, data: Partial<IndexConfigItem>) =>
+    apiFetch<IndexConfigItem>(`/index/config/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  buildIndex: (libraryId: string) =>
+    apiFetch<{ task_id: string; status: string }>(
+      `/index/build?library_id=${libraryId}`,
+      { method: 'POST' },
+    ),
+  // 检索
+  search: (libraryId: string, q: string, topK = 8) =>
+    apiFetch<SearchResult>(
+      `/index/search?library_id=${libraryId}&q=${encodeURIComponent(q)}&top_k=${topK}`,
+    ),
+  // 小说提问
+  ask: (fileId: string, data: { question: string; selection?: string; chat_config_id?: string }) =>
+    apiFetch<{ answer: string }>(`/novels/${fileId}/ask`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  // 批量增强
+  enhance: (libraryId: string, data: { kind: string; file_ids?: string[]; config_id?: string }) =>
+    apiFetch<{ task_id: string; status: string; kind: string }>(
+      `/ai/enhance?library_id=${libraryId}`,
+      { method: 'POST', body: JSON.stringify(data) },
+    ),
+}
+
 export { BASE_URL }

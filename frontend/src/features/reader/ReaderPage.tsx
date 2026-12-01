@@ -2,7 +2,7 @@ import * as React from 'react'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import {
   ArrowLeft, Bookmark, BookmarkCheck, Copy, ExternalLink, Languages,
-  Layers, MoreHorizontal, Star,
+  Layers, MoreHorizontal, Sparkles, Star,
 } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
@@ -17,6 +17,7 @@ import type { CopyDraft } from '@/features/copies/types'
 import { useFile, useUpdateFile } from '@/features/library/queries'
 import { useAddHistory } from '@/features/organization/queries'
 import { TagManageDialog } from '@/features/organization/TagManageDialog'
+import { AskPanel } from '@/features/ai/AskPanel'
 import { ImageViewer } from '@/features/reader/ImageViewer'
 import { NovelReader } from '@/features/reader/NovelReader'
 import { VideoPlayer } from '@/features/reader/VideoPlayer'
@@ -39,6 +40,8 @@ export function ReaderPage() {
   const [sidebarOpen, setSidebarOpen] = React.useState(true)
   const [intent, setIntent] = React.useState<CreateCopyIntent | null>(null)
   const [tagTarget, setTagTarget] = React.useState<{ target: TagTarget; title: string } | null>(null)
+  const [askOpen, setAskOpen] = React.useState(false)
+  const [askSelection, setAskSelection] = React.useState('')
 
   // 记录阅读历史：打开文件时写入一次
   const histRef = React.useRef<string | null>(null)
@@ -193,6 +196,11 @@ export function ReaderPage() {
           <Button variant="ghost" size="icon" onClick={() => setSidebarOpen((v) => !v)} aria-label="副本栏" title="副本栏">
             <Layers className="size-4" />
           </Button>
+          {file.media_type === 'novel' && (
+            <Button variant="ghost" size="icon" onClick={() => setAskOpen((v) => !v)} aria-label="向模型提问" title="向模型提问">
+              <Sparkles className="size-4" />
+            </Button>
+          )}
         </div>
 
         {/* 内容区 */}
@@ -209,8 +217,17 @@ export function ReaderPage() {
             onCreateCopy={requestCreate}
             copyParams={copyParams}
             copyParamsKey={activeCopyId}
+            onSelectionChange={setAskSelection}
           />
         </div>
+
+        {askOpen && (
+          <AskPanel
+            fileId={file.id}
+            selectedText={askSelection}
+            onClose={() => setAskOpen(false)}
+          />
+        )}
       </div>
 
       {sidebar}
@@ -259,7 +276,7 @@ export function ReaderPage() {
 
 function ReaderBody({
   file, simplify, initialIndex, onIndexChange, rate, muted, onRateChange, onMutedChange,
-  onCreateCopy, copyParams, copyParamsKey,
+  onCreateCopy, copyParams, copyParamsKey, onSelectionChange,
 }: {
   file: FileItem
   simplify: boolean
@@ -272,6 +289,7 @@ function ReaderBody({
   onCreateCopy: (draft: CopyDraft) => void
   copyParams?: Record<string, unknown>
   copyParamsKey: string
+  onSelectionChange: (text: string) => void
 }) {
   const common = { onCreateCopy, copyParams }
   switch (file.media_type) {
@@ -284,6 +302,7 @@ function ReaderBody({
           simplify={simplify}
           initialIndex={initialIndex}
           onIndexChange={onIndexChange}
+          onSelectionChange={onSelectionChange}
           {...common}
         />
       )

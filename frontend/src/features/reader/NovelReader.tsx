@@ -16,6 +16,8 @@ interface Props {
   // M3：编辑/副本能力
   onCreateCopy?: OnCreateCopy
   copyParams?: Record<string, unknown>
+  // M6：向上透传选中文字供「向模型提问」使用
+  onSelectionChange?: (text: string) => void
 }
 
 /** 小说正文：react-virtuoso 变高段落虚拟滚动，滚动位置节流写入 URL（P5）。
@@ -28,6 +30,7 @@ export function NovelReader({
   onIndexChange,
   onCreateCopy,
   copyParams,
+  onSelectionChange,
 }: Props) {
   const [fontSize, setFontSize] = React.useState(17)
   const [selection, setSelection] = React.useState<
@@ -69,6 +72,7 @@ export function NovelReader({
     }
     const rect = sel.getRangeAt(0).getBoundingClientRect()
     setSelection({ text, rect, startOffset })
+    onSelectionChange?.(text)
   }
 
   const createExcerpt = () => {
@@ -97,6 +101,7 @@ export function NovelReader({
     })()
     window.getSelection()?.removeAllRanges()
     setSelection(null)
+    onSelectionChange?.('')  // 清除上传的选中文字
   }
 
   if (isDocx) return <DocxViewer fileId={fileId} />

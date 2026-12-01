@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
-import { Columns3, Bookmark, BookOpen, HelpCircle, ListChecks, Menu, Moon, Settings, Star, Sun, X } from 'lucide-react'
+import { Columns3, Bookmark, BookOpen, Bot, HelpCircle, ListChecks, Menu, Moon, Settings, Star, Sun, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { ContextMenuProvider } from '@/components/ui/context-menu'
@@ -91,6 +91,13 @@ export function AppShell() {
                 onClick={() => narrow && setSidebar(false)}
               >
                 <ListChecks className="size-4" /> 任务中心
+              </Link>
+              <Link
+                to="/ai"
+                className="flex items-center gap-2 rounded-md px-3 py-2 hover:bg-accent"
+                onClick={() => narrow && setSidebar(false)}
+              >
+                <Bot className="size-4" /> AI / 索引
               </Link>
               <Link
                 to="/help"

@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   FileImage, FileText, Film, Image as ImageIcon, RefreshCw,
-  Search, Star, X,
+  Search, Sparkles, Star, X,
 } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
@@ -19,6 +19,8 @@ import {
   useUpdateFile,
 } from '@/features/library/queries'
 import { useFileContextMenu } from '@/features/library/useFileContextMenu'
+import { IndexConfigSection } from '@/features/ai/IndexConfigSection'
+import { BatchEnhanceDialog } from '@/features/ai/BatchEnhanceDialog'
 import { CollectionPickerDialog } from '@/features/organization/CollectionPickerDialog'
 import { TagManageDialog } from '@/features/organization/TagManageDialog'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
@@ -49,6 +51,7 @@ export function LibraryPage() {
   const [deleteTarget, setDeleteTarget] = React.useState<FileItem | null>(null)
   const [tagTarget, setTagTarget] = React.useState<FileItem | null>(null)
   const [collectTarget, setCollectTarget] = React.useState<FileItem | null>(null)
+  const [enhanceOpen, setEnhanceOpen] = React.useState(false)
   const [descText, setDescText] = React.useState('')
   const [renameText, setRenameText] = React.useState('')
   const [physical, setPhysical] = React.useState(false)
@@ -133,6 +136,10 @@ export function LibraryPage() {
           >
             <RefreshCw className={cn('size-4', syncLib.isPending && 'animate-spin')} />
             <span className="hidden sm:inline">同步</span>
+          </Button>
+          <IndexConfigSection libraryId={libraryId} />
+          <Button variant="outline" size="sm" onClick={() => setEnhanceOpen(true)}>
+            <Sparkles className="size-4" /> 批量AI
           </Button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -307,6 +314,13 @@ export function LibraryPage() {
           title={collectTarget.name}
         />
       )}
+
+      {/* AI 批量增强 */}
+      <BatchEnhanceDialog
+        libraryId={libraryId}
+        open={enhanceOpen}
+        onClose={() => setEnhanceOpen(false)}
+      />
     </div>
   )
 }
