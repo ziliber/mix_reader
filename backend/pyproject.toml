@@ -20,6 +20,7 @@ dependencies = [
     "python-docx",
     "lancedb>=0.41.0",
     "openai>=3.55.0",
+    "mcp>=2.3.0",
 ]
 
 [dependency-groups]

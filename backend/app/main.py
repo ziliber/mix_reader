@@ -1,5 +1,5 @@
 import asyncio
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 import structlog
@@ -16,6 +16,16 @@ from app.core.migrate import run_migrations
 from app.workers.runner import worker_loop
 
 logger = structlog.get_logger()
+
+# MCP server 实例与待挂载 Starlette app（模块层构建；session_manager 在 lifespan 内启动）。
+try:
+    from app.services.mcp_server import create_mcp
+
+    _MCP, _MCP_APP = create_mcp()
+except Exception:  # noqa: BLE001 - mcp 缺失或初始化失败时降级
+    logger.warning("mcp_init_failed")
+    _MCP = None
+    _MCP_APP = None
 
 
 @asynccontextmanager
@@ -39,11 +49,27 @@ async def lifespan(app: FastAPI):
     )
     stop = asyncio.Event()
     worker = asyncio.create_task(worker_loop(stop))
+    # MCP session_manager：必须在宿主应用生命周期内运行（人人易忘的一行）。
+    if _MCP is not None:
+        try:
+            async with _MCP.session_manager.run():
+                try:
+                    yield
+                finally:
+                    stop.set()
+                    worker.cancel()
+                    with suppress(Exception):
+                        await worker
+            return
+        except Exception as exc:  # noqa: BLE001 - session_manager 异常时回退
+            logger.warning("mcp_session_manager_failed", error=str(exc))
     try:
         yield
     finally:
         stop.set()
         worker.cancel()
+        with suppress(Exception):
+            await worker
     logger.info("shutdown")
 
 
@@ -66,6 +92,12 @@ def create_app() -> FastAPI:
 
     app.include_router(health_router)
     app.include_router(api_router, prefix="/api")
+
+    # MCP Server：挂载到 /api/mcp（工具严格只读 + 仅新建副本，见 services/mcp_server）。
+    # session_manager 生命周期已在 lifespan 中经 _MCP.session_manager.run() 管理。
+    if _MCP_APP is not None:
+        app.mount("/api/mcp", _MCP_APP, name="mcp")
+        logger.info("mcp_mounted", path="/api/mcp")
 
     # SPA 静态托管：前端编译产物置于 app/static，未知非 /api 路由回退到 index.html。
     static_dir = Path(__file__).resolve().parent / "static"
