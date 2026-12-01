@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# 密钥（.env.example 除外）
+.env
+.env.*
+!.env.example
+
+# 数据与数据库
+data/
+*.db
+*.sqlite3
+
+# Node / 前端构建产物
+node_modules/
+dist/
+*.tsbuildinfo
+
+# 系统与 IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# WorkBuddy 工作区数据（不进版本库）
+.workbuddy/

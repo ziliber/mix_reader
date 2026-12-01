@@ -1,0 +1,19 @@
+services:
+  mix-reader:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: mix-reader:latest
+    ports:
+      - "8100:8100"
+    environment:
+      LOG_LEVEL: INFO
+      DATA_DIR: /app/data
+    volumes:
+      - mix-data:/app/data
+      # 阅读库根目录挂载示例（按需改为宿主机实际路径）：
+      # - /path/to/books:/libraries/books:ro
+    restart: unless-stopped
+
+volumes:
+  mix-data:
