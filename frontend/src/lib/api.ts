@@ -398,7 +398,6 @@ export const orgApi = {
 
 export interface Config {
   history_limit: number
-  auto_simplify: boolean
   default_sort: string
 }
 

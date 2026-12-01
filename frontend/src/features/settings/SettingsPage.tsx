@@ -1,5 +1,4 @@
 import { Card } from '@/components/ui/card'
-import { Switch } from '@/components/ui/switch'
 import { useConfig, useUpdateConfig } from '@/features/organization/queries'
 
 export function SettingsPage() {
@@ -27,14 +26,6 @@ export function SettingsPage() {
                 void update.mutate({ history_limit: Number(e.target.value) || 20 })
               }
               className="h-8 w-24 rounded-md border border-input bg-background px-2 text-sm"
-            />
-          </label>
-          <label className="flex items-center justify-between gap-4 text-sm">
-            <span className="min-w-32">默认开启繁转简</span>
-            <Switch
-              checked={config?.auto_simplify ?? false}
-              onCheckedChange={(v) => void update.mutate({ auto_simplify: v })}
-              aria-label="默认开启繁转简"
             />
           </label>
           <label className="flex items-center justify-between gap-4 text-sm">

@@ -125,10 +125,9 @@ async def test_collections_favorites_history_config(tmp_path):
                 assert (await c.get("/api/history")).json() == []
 
                 # config
-                r = await c.put("/api/config", json={"history_limit": 33, "auto_simplify": True})
+                r = await c.put("/api/config", json={"history_limit": 33})
                 assert r.status_code == 200
                 assert r.json()["history_limit"] == 33
-                assert r.json()["auto_simplify"] is True
                 assert (await c.get("/api/config")).json()["history_limit"] == 33
 
                 # 无效 target → 404

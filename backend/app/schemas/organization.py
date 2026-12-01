@@ -95,13 +95,11 @@ class FavoriteOut(BaseModel):
 
 class ConfigOut(BaseModel):
     history_limit: int
-    auto_simplify: bool
     default_sort: str
 
 
 class ConfigUpdate(BaseModel):
     history_limit: int | None = Field(default=None, ge=1, le=1000)
-    auto_simplify: bool | None = None
     default_sort: str | None = Field(
         default=None, pattern="^(name|size|mtime|created_at|updated_at)$"
     )

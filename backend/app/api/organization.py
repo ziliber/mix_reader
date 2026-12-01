@@ -313,7 +313,6 @@ async def clear_history(
 async def get_config(session: AsyncSession = Depends(get_db)):
     return ConfigOut(
         history_limit=int(await org_repo.setting_get(session, "history_limit", "20")),
-        auto_simplify=(await org_repo.setting_get(session, "auto_simplify", "0")) == "1",
         default_sort=await org_repo.setting_get(session, "default_sort", "name"),
     )
 
