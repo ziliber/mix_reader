@@ -1,8 +1,8 @@
 import * as React from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import {
-  Bookmark, BookmarkCheck, Copy, FileText, Pencil, Scissors, Star, Trash2,
-  Languages, ExternalLink,
+  Bookmark, BookmarkCheck, Copy, ExternalLink, FileOutput, FileText,
+  Languages, Pencil, Scissors, Star, Trash2,
 } from 'lucide-react'
 
 import { useContextMenu, type ContextMenuItem } from '@/components/ui/context-menu'
@@ -16,6 +16,7 @@ interface Options {
   onDelete?: (f: FileItem) => void
   onTag?: (f: FileItem) => void
   onCollect?: (f: FileItem) => void
+  onConvert?: (f: FileItem) => void
 }
 
 /** 统一封装文件列表/阅读器的右键命令。占位项在后续里程碑接入真实能力。 */
@@ -88,11 +89,15 @@ export function useFileContextMenu(opts: Options = {}) {
               } as ContextMenuItem,
             ]
           : []),
-        {
-          label: '格式转换…',
-          icon: <Scissors className="size-4" />,
-          disabled: true, // M7
-        },
+        ...(['video', 'image', 'novel'].includes(f.media_type)
+          ? [
+              {
+                label: '格式转换…',
+                icon: <FileOutput className="size-4" />,
+                onSelect: () => opts.onConvert?.(f),
+              } as ContextMenuItem,
+            ]
+          : []),
         {
           label: '复制内容直链',
           icon: <Scissors className="size-4" />,

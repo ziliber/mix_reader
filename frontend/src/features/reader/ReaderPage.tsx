@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import {
-  ArrowLeft, Bookmark, BookmarkCheck, Copy, ExternalLink, Languages,
+  ArrowLeft, Bookmark, BookmarkCheck, Copy, ExternalLink, FileOutput, Languages,
   Layers, MoreHorizontal, Sparkles, Star,
 } from 'lucide-react'
 
@@ -15,6 +15,7 @@ import { CreateCopyDialog, type CreateCopyIntent } from '@/features/copies/Creat
 import { useCopyDetail } from '@/features/copies/queries'
 import type { CopyDraft } from '@/features/copies/types'
 import { useFile, useUpdateFile } from '@/features/library/queries'
+import { ConvertDialog } from '@/features/convert/ConvertDialog'
 import { useAddHistory } from '@/features/organization/queries'
 import { TagManageDialog } from '@/features/organization/TagManageDialog'
 import { AskPanel } from '@/features/ai/AskPanel'
@@ -40,6 +41,7 @@ export function ReaderPage() {
   const [sidebarOpen, setSidebarOpen] = React.useState(true)
   const [intent, setIntent] = React.useState<CreateCopyIntent | null>(null)
   const [tagTarget, setTagTarget] = React.useState<{ target: TagTarget; title: string } | null>(null)
+  const [convertTarget, setConvertTarget] = React.useState<FileItem | null>(null)
   const [askOpen, setAskOpen] = React.useState(false)
   const [askSelection, setAskSelection] = React.useState('')
 
@@ -132,6 +134,13 @@ export function ReaderPage() {
           ? setSearch({ copyId: '' })
           : setSidebarOpen(true),
       },
+      ...(['video', 'image', 'novel'].includes(file.media_type)
+        ? [{
+            label: '格式转换…',
+            icon: <FileOutput className="size-4" />,
+            onSelect: () => setConvertTarget(file),
+          } as ContextMenuItem]
+        : []),
       { label: '', separator: true },
       {
         label: '返回文件列表',
@@ -268,6 +277,14 @@ export function ReaderPage() {
           onClose={() => setTagTarget(null)}
           target={tagTarget.target}
           title={tagTarget.title}
+        />
+      )}
+
+      {convertTarget && (
+        <ConvertDialog
+          open={!!convertTarget}
+          onClose={() => setConvertTarget(null)}
+          file={convertTarget}
         />
       )}
     </div>

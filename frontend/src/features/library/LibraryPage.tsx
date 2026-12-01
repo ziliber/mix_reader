@@ -21,6 +21,7 @@ import {
 import { useFileContextMenu } from '@/features/library/useFileContextMenu'
 import { IndexConfigSection } from '@/features/ai/IndexConfigSection'
 import { BatchEnhanceDialog } from '@/features/ai/BatchEnhanceDialog'
+import { ConvertDialog } from '@/features/convert/ConvertDialog'
 import { CollectionPickerDialog } from '@/features/organization/CollectionPickerDialog'
 import { TagManageDialog } from '@/features/organization/TagManageDialog'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
@@ -51,6 +52,7 @@ export function LibraryPage() {
   const [deleteTarget, setDeleteTarget] = React.useState<FileItem | null>(null)
   const [tagTarget, setTagTarget] = React.useState<FileItem | null>(null)
   const [collectTarget, setCollectTarget] = React.useState<FileItem | null>(null)
+  const [convertTarget, setConvertTarget] = React.useState<FileItem | null>(null)
   const [enhanceOpen, setEnhanceOpen] = React.useState(false)
   const [descText, setDescText] = React.useState('')
   const [renameText, setRenameText] = React.useState('')
@@ -114,6 +116,7 @@ export function LibraryPage() {
     },
     onTag: (f) => setTagTarget(f),
     onCollect: (f) => setCollectTarget(f),
+    onConvert: (f) => setConvertTarget(f),
   })
 
   const setSearch = (patch: Partial<typeof search>) =>
@@ -312,6 +315,15 @@ export function LibraryPage() {
           onClose={() => setCollectTarget(null)}
           target={{ target_type: 'file', target_id: collectTarget.id }}
           title={collectTarget.name}
+        />
+      )}
+
+      {/* 格式转换 */}
+      {convertTarget && (
+        <ConvertDialog
+          open={!!convertTarget}
+          onClose={() => setConvertTarget(null)}
+          file={convertTarget}
         />
       )}
 

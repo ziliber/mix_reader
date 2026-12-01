@@ -552,4 +552,39 @@ export const aiApi = {
     ),
 }
 
+// ---------- 格式转换（M7） ----------
+
+export interface FfmpegStatus {
+  available: boolean
+  path: string | null
+  version: string | null
+  encoders: string[]
+  download_hint?: string | null
+}
+
+export interface ConvertPreset {
+  id: string
+  label: string
+  media: 'video' | 'image' | 'novel'
+  description: string
+  ext: string
+}
+
+export const convertApi = {
+  detectFfmpeg: () => apiFetch<FfmpegStatus>(`/convert/detect-ffmpeg`),
+  presets: (media?: string) =>
+    apiFetch<{ items: ConvertPreset[] }>(`/convert/presets${media ? `?media=${media}` : ''}`),
+  formats: () => apiFetch<Record<string, string[]>>(`/convert/formats`),
+  // 创建转换任务；返回任务 id，进度走任务中心轮询
+  create: (fileId: string, preset?: string, toExt?: string) =>
+    apiFetch<TaskItem>(
+      `/convert?file_id=${fileId}${preset ? `&preset=${encodeURIComponent(preset)}` : ''}${
+        toExt ? `&to_ext=${encodeURIComponent(toExt)}` : ''
+      }`,
+      { method: 'POST' },
+    ),
+  // 副本产物访问 URL
+  artifactUrl: (copyId: string) => `${BASE_URL}/convert/copies/${copyId}/artifact`,
+}
+
 export { BASE_URL }
