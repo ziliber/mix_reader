@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.ai import router as ai_router
+from app.api.browse import router as browse_router
 from app.api.convert import router as convert_router
 from app.api.copies import router as copies_router
 from app.api.files import router as files_router
@@ -20,3 +21,4 @@ api_router.include_router(tasks_router)
 api_router.include_router(ai_router)
 api_router.include_router(convert_router)
 api_router.include_router(skill_router)
+api_router.include_router(browse_router)

@@ -605,4 +605,39 @@ export const convertApi = {
     embedCredential(`${BASE_URL}/convert/copies/${copyId}/artifact`),
 }
 
+// ---------- 目录浏览（新建阅读库前选择目录） ----------
+
+export interface BrowseEntry {
+  name: string
+  path: string
+  type: 'directory' | 'file' | ''
+  size: number | null
+}
+
+export interface BrowseResult {
+  items: BrowseEntry[]
+  current: string
+  parent: string | null
+  root: string | null
+}
+
+export interface BrowseParams {
+  protocol?: string
+  root_uri?: string
+  path?: string
+  host?: string
+  base_url?: string
+  username?: string
+  password?: string
+}
+
+export const browseApi = {
+  list: (params: BrowseParams) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v != null && v !== ''),
+    ).toString()
+    return apiFetch<BrowseResult>(`/browse?${qs}`)
+  },
+}
+
 export { BASE_URL }

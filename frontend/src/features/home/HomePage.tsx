@@ -1,12 +1,13 @@
 import * as React from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { FolderOpen, HardDrive, Plus, RefreshCw, Server } from 'lucide-react'
+import { FolderOpen, FolderSearch, HardDrive, Plus, RefreshCw, Server } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useCreateLibrary, useLibraries, useSyncLibrary } from '@/features/library/queries'
+import { DirBrowserDialog } from '@/features/home/DirBrowserDialog'
 import { defaultLibrarySearch } from '@/lib/search'
 import { cn } from '@/lib/utils'
 
@@ -22,6 +23,7 @@ export function HomePage() {
   const syncLib = useSyncLibrary()
   const navigate = useNavigate()
   const [open, setOpen] = React.useState(false)
+  const [browseOpen, setBrowseOpen] = React.useState(false)
   const [name, setName] = React.useState('')
   const [rootUri, setRootUri] = React.useState('')
   const [protocol, setProtocol] = React.useState('local')
@@ -118,11 +120,22 @@ export function HomePage() {
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
             根目录（本地绝对路径或 fsspec URI）
-            <Input
-              value={rootUri}
-              onChange={(e) => setRootUri(e.target.value)}
-              placeholder="C:/books 或 /mnt/books"
-            />
+            <div className="flex gap-2">
+              <Input
+                value={rootUri}
+                onChange={(e) => setRootUri(e.target.value)}
+                placeholder="C:/books 或 /mnt/books"
+                className="flex-1"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setBrowseOpen(true)}
+                title="浏览目录"
+              >
+                <FolderSearch className="size-4" /> 浏览
+              </Button>
+            </div>
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
             协议
@@ -146,6 +159,16 @@ export function HomePage() {
           </div>
         </form>
       </Dialog>
+
+      <DirBrowserDialog
+        open={browseOpen}
+        onClose={() => setBrowseOpen(false)}
+        protocol={(protocol as 'local' | 'smb' | 'webdav')}
+        onSelect={(path) => {
+          setRootUri(path)
+          setBrowseOpen(false)
+        }}
+      />
     </div>
   )
 }
