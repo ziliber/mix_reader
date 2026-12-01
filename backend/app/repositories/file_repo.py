@@ -8,10 +8,18 @@ from app.models.file import File
 from app.models.organization import Tag, Tagging
 
 
+def _root_file_condition():
+    """该文件关联的全部副本：优先按 root_file_id（含链式后代），
+    兼容尚未回填 root_file_id 的直接副本。"""
+    return (Copy.root_file_id == File.id) | (
+        (Copy.source_type == "file") & (Copy.source_id == File.id)
+    )
+
+
 def _copy_count_subq():
     return (
         select(func.count(Copy.id))
-        .where(Copy.source_type == "file", Copy.source_id == File.id)
+        .where(_root_file_condition())
         .correlate(File)
         .scalar_subquery()
     )
@@ -87,7 +95,11 @@ async def count_copies_pointing_to(session: AsyncSession, file_id: uuid.UUID) ->
         (
             await session.execute(
                 select(func.count(Copy.id)).where(
-                    Copy.source_type == "file", Copy.source_id == file_id
+                    (Copy.root_file_id == file_id)
+                    | (
+                        (Copy.source_type == "file")
+                        & (Copy.source_id == file_id)
+                    )
                 )
             )
         ).scalar_one()

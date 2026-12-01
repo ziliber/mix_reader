@@ -2,7 +2,7 @@ import * as React from 'react'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import {
   ArrowLeft, Bookmark, BookmarkCheck, Copy, ExternalLink, Languages,
-  MoreHorizontal, Star,
+  Layers, MoreHorizontal, Star,
 } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
@@ -10,11 +10,16 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { useContextMenu, type ContextMenuItem } from '@/components/ui/context-menu'
+import { CopySidebar } from '@/features/copies/CopySidebar'
+import { CreateCopyDialog, type CreateCopyIntent } from '@/features/copies/CreateCopyDialog'
+import { useCopyDetail } from '@/features/copies/queries'
+import type { CopyDraft } from '@/features/copies/types'
 import { useFile, useUpdateFile } from '@/features/library/queries'
 import { ImageViewer } from '@/features/reader/ImageViewer'
 import { NovelReader } from '@/features/reader/NovelReader'
 import { VideoPlayer } from '@/features/reader/VideoPlayer'
-import type { FileItem } from '@/lib/api'
+import { useIsNarrow } from '@/hooks/useMediaQuery'
+import type { CopyItem, FileItem } from '@/lib/api'
 import { defaultLibrarySearch } from '@/lib/search'
 import { MEDIA_LABELS } from '@/lib/utils'
 
@@ -25,8 +30,15 @@ export function ReaderPage() {
   const { data: file, isLoading } = useFile(fileId)
   const update = useUpdateFile()
   const { open } = useContextMenu()
+  const narrow = useIsNarrow()
   const [descOpen, setDescOpen] = React.useState(false)
   const [descText, setDescText] = React.useState('')
+  const [sidebarOpen, setSidebarOpen] = React.useState(true)
+  const [intent, setIntent] = React.useState<CreateCopyIntent | null>(null)
+
+  const activeCopyId = search.copyId
+  const { data: activeCopy } = useCopyDetail(activeCopyId || undefined)
+  const copyParams = activeCopy?.resolved_params
 
   const setSearch = (patch: Partial<typeof search>) =>
     void navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
@@ -34,6 +46,26 @@ export function ReaderPage() {
   // Q6：auto 时沿用文件持久开关，1/0 显式覆盖。
   const simplify =
     search.simplify === 'auto' ? (file?.simplify ?? false) : search.simplify === '1'
+
+  // 创建副本：若当前正在查看副本，则「基于副本再建」（source_type=copy），参数由链合并。
+  const sourceType: 'file' | 'copy' = activeCopyId ? 'copy' : 'file'
+  const sourceId = activeCopyId || fileId
+  const requestCreate = (draft: CopyDraft) =>
+    setIntent({
+      sourceType,
+      sourceId,
+      kind: draft.kind,
+      params: draft.params,
+      defaultTitle: draft.defaultTitle,
+    })
+  const requestCreateChild = (parent: CopyItem) =>
+    setIntent({
+      sourceType: 'copy',
+      sourceId: parent.id,
+      kind: parent.kind,
+      params: {}, // 空参数 = 完全继承父副本，服务端按链合并
+      defaultTitle: `${parent.title} · 副本`,
+    })
 
   const onContextMenu = (e: React.MouseEvent) => {
     if (!file) return
@@ -46,20 +78,14 @@ export function ReaderPage() {
       {
         label: '写描述 / 剧情大纲',
         icon: <MoreHorizontal className="size-4" />,
-        onSelect: () => {
-          setDescText(file.description ?? '')
-          setDescOpen(true)
-        },
+        onSelect: () => { setDescText(file.description ?? ''); setDescOpen(true) },
       },
       ...(file.media_type === 'novel'
-        ? [
-            {
-              label: '繁简转换（每篇小说记住）',
-              icon: <Languages className="size-4" />,
-              onSelect: () =>
-                update.mutate({ id: file.id, data: { simplify: !file.simplify } }),
-            } as ContextMenuItem,
-          ]
+        ? [{
+            label: '繁简转换（每篇小说记住）',
+            icon: <Languages className="size-4" />,
+            onSelect: () => update.mutate({ id: file.id, data: { simplify: !file.simplify } }),
+          } as ContextMenuItem]
         : []),
       {
         label: '打标签',
@@ -67,20 +93,26 @@ export function ReaderPage() {
         disabled: true, // M4
       },
       {
-        label: '建立副本…',
+        label: '显示 / 隐藏副本栏',
+        icon: <Layers className="size-4" />,
+        onSelect: () => setSidebarOpen((v) => !v),
+      },
+      {
+        label: activeCopyId ? '返回原件' : '建立副本…',
         icon: <Copy className="size-4" />,
-        disabled: true, // M3
+        onSelect: () => activeCopyId
+          ? setSearch({ copyId: '' })
+          : setSidebarOpen(true),
       },
       { label: '', separator: true },
       {
         label: '返回文件列表',
         icon: <ExternalLink className="size-4" />,
-        onSelect: () =>
-          void navigate({
-            to: '/library/$libraryId',
-            params: { libraryId: file.library_id },
-            search: defaultLibrarySearch,
-          }),
+        onSelect: () => void navigate({
+          to: '/library/$libraryId',
+          params: { libraryId: file.library_id },
+          search: defaultLibrarySearch,
+        }),
       },
     ]
     open(e, items)
@@ -89,90 +121,102 @@ export function ReaderPage() {
   if (isLoading) return <Hint>加载中…</Hint>
   if (!file) return <Hint>文件不存在或已被移出索引。</Hint>
 
+  const sidebar = sidebarOpen && !narrow ? (
+    <CopySidebar
+      fileId={file.id}
+      activeCopyId={activeCopyId}
+      onSelect={(id) => setSearch({ copyId: id })}
+      onClose={() => setSidebarOpen(false)}
+      onCreateChild={requestCreateChild}
+    />
+  ) : null
+
   return (
-    <div className="flex h-full flex-col" onContextMenu={onContextMenu}>
-      {/* 工具栏 */}
-      <div className="flex shrink-0 items-center gap-2 border-b px-2 py-2 md:px-3">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() =>
-            void navigate({
-              to: '/library/$libraryId',
-              params: { libraryId: file.library_id },
-              search: defaultLibrarySearch,
-            })
-          }
-          aria-label="返回"
-        >
-          <ArrowLeft className="size-4" />
-        </Button>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">
-            {file.name}
-            {file.copy_count > 0 && <sup className="ml-0.5 text-xs text-primary">{file.copy_count}</sup>}
-          </p>
-          <p className="truncate text-xs text-muted-foreground">{file.path}</p>
+    <div className="relative flex h-full" onContextMenu={onContextMenu}>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* 工具栏 */}
+        <div className="flex shrink-0 items-center gap-2 border-b px-2 py-2 md:px-3">
+          <Button variant="ghost" size="icon" onClick={() => void navigate({
+            to: '/library/$libraryId', params: { libraryId: file.library_id },
+            search: defaultLibrarySearch,
+          })} aria-label="返回">
+            <ArrowLeft className="size-4" />
+          </Button>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">
+              {file.name}
+              {file.copy_count > 0 && <sup className="ml-0.5 text-xs text-primary">{file.copy_count}</sup>}
+              {activeCopy && <span className="ml-1 text-xs text-primary">· {activeCopy.title}</span>}
+            </p>
+            <p className="truncate text-xs text-muted-foreground">{file.path}</p>
+          </div>
+          <Badge variant="secondary" className="hidden sm:inline-flex">{MEDIA_LABELS[file.media_type]}</Badge>
+          {activeCopyId && (
+            <Button variant="outline" size="sm" onClick={() => setSearch({ copyId: '' })}>
+              返回原件
+            </Button>
+          )}
+          {file.media_type === 'novel' && !file.name.toLowerCase().endsWith('.docx') && (
+            <div className="flex items-center gap-1.5 text-xs">
+              <Languages className="size-4 text-muted-foreground" />
+              <Switch checked={simplify} onCheckedChange={(v) => setSearch({ simplify: v ? '1' : '0' })} aria-label="繁简转换" />
+            </div>
+          )}
+          <Button variant="ghost" size="icon" onClick={() => update.mutate({ id: file.id, data: { favorite: !file.favorite } })} aria-label="收藏">
+            {file.favorite ? <BookmarkCheck className="size-4 fill-amber-400 text-amber-400" /> : <Bookmark className="size-4" />}
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => setSidebarOpen((v) => !v)} aria-label="副本栏" title="副本栏">
+            <Layers className="size-4" />
+          </Button>
         </div>
-        <Badge variant="secondary" className="hidden sm:inline-flex">
-          {MEDIA_LABELS[file.media_type]}
-        </Badge>
-        {file.media_type === 'novel' && !file.name.toLowerCase().endsWith('.docx') && (
-          <div className="flex items-center gap-1.5 text-xs">
-            <Languages className="size-4 text-muted-foreground" />
-            <span className="hidden text-muted-foreground sm:inline">繁→简</span>
-            <Switch
-              checked={simplify}
-              onCheckedChange={(v) => setSearch({ simplify: v ? '1' : '0' })}
-              aria-label="繁简转换"
+
+        {/* 内容区 */}
+        <div className="min-h-0 flex-1">
+          <ReaderBody
+            file={file}
+            simplify={simplify}
+            initialIndex={search.p}
+            onIndexChange={(p) => setSearch({ p })}
+            rate={search.rate}
+            muted={search.muted === '1'}
+            onRateChange={(rate) => setSearch({ rate })}
+            onMutedChange={(m) => setSearch({ muted: m ? '1' : '0' })}
+            onCreateCopy={requestCreate}
+            copyParams={copyParams}
+            copyParamsKey={activeCopyId}
+          />
+        </div>
+      </div>
+
+      {sidebar}
+
+      {/* 窄屏：副本栏以抽屉覆盖 */}
+      {sidebarOpen && narrow && (
+        <div className="absolute inset-0 z-20 bg-black/40" onClick={() => setSidebarOpen(false)}>
+          <div className="absolute right-0 top-0 h-full" onClick={(e) => e.stopPropagation()}>
+            <CopySidebar
+              fileId={file.id}
+              activeCopyId={activeCopyId}
+              onSelect={(id) => { setSearch({ copyId: id }); setSidebarOpen(false) }}
+              onClose={() => setSidebarOpen(false)}
+              onCreateChild={requestCreateChild}
             />
           </div>
-        )}
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => update.mutate({ id: file.id, data: { favorite: !file.favorite } })}
-          aria-label="收藏"
-        >
-          {file.favorite ? (
-            <BookmarkCheck className="size-4 fill-amber-400 text-amber-400" />
-          ) : (
-            <Bookmark className="size-4" />
-          )}
-        </Button>
-      </div>
+        </div>
+      )}
 
-      {/* 内容区 */}
-      <div className="min-h-0 flex-1">
-        <ReaderBody
-          file={file}
-          simplify={simplify}
-          initialIndex={search.p}
-          onIndexChange={(p) => setSearch({ p })}
-          rate={search.rate}
-          muted={search.muted === '1'}
-          onRateChange={(rate) => setSearch({ rate })}
-          onMutedChange={(m) => setSearch({ muted: m ? '1' : '0' })}
-        />
-      </div>
+      <CreateCopyDialog
+        intent={intent}
+        onClose={() => setIntent(null)}
+        onCreated={(id) => setSearch({ copyId: id })}
+      />
 
       <Dialog open={descOpen} onClose={() => setDescOpen(false)} title="描述 / 剧情大纲">
-        <textarea
-          value={descText}
-          onChange={(e) => setDescText(e.target.value)}
-          rows={6}
-          className="w-full rounded-md border border-input bg-background p-2 text-sm"
-        />
+        <textarea value={descText} onChange={(e) => setDescText(e.target.value)} rows={6}
+          className="w-full rounded-md border border-input bg-background p-2 text-sm" />
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={() => setDescOpen(false)}>取消</Button>
-          <Button
-            onClick={() => {
-              update.mutate({ id: file.id, data: { description: descText } })
-              setDescOpen(false)
-            }}
-          >
-            保存
-          </Button>
+          <Button onClick={() => { update.mutate({ id: file.id, data: { description: descText } }); setDescOpen(false) }}>保存</Button>
         </div>
       </Dialog>
     </div>
@@ -180,14 +224,8 @@ export function ReaderPage() {
 }
 
 function ReaderBody({
-  file,
-  simplify,
-  initialIndex,
-  onIndexChange,
-  rate,
-  muted,
-  onRateChange,
-  onMutedChange,
+  file, simplify, initialIndex, onIndexChange, rate, muted, onRateChange, onMutedChange,
+  onCreateCopy, copyParams, copyParamsKey,
 }: {
   file: FileItem
   simplify: boolean
@@ -197,30 +235,36 @@ function ReaderBody({
   muted: boolean
   onRateChange: (r: number) => void
   onMutedChange: (m: boolean) => void
+  onCreateCopy: (draft: CopyDraft) => void
+  copyParams?: Record<string, unknown>
+  copyParamsKey: string
 }) {
+  const common = { onCreateCopy, copyParams }
   switch (file.media_type) {
     case 'novel':
       return (
         <NovelReader
+          key={copyParamsKey}
           fileId={file.id}
           isDocx={file.name.toLowerCase().endsWith('.docx')}
           simplify={simplify}
           initialIndex={initialIndex}
           onIndexChange={onIndexChange}
+          {...common}
         />
       )
     case 'image':
+      return <ImageViewer key={copyParamsKey} fileId={file.id} name={file.name} {...common} />
     case 'animation':
-      return <ImageViewer fileId={file.id} name={file.name} />
+      // 需求：动图暂不提供修改能力（只读查看，不产出编辑副本）。
+      return <ImageViewer key={copyParamsKey} fileId={file.id} name={file.name} copyParams={copyParams} />
     case 'video':
       return (
         <VideoPlayer
-          fileId={file.id}
-          name={file.name}
-          rate={rate}
-          muted={muted}
-          onRateChange={onRateChange}
-          onMutedChange={onMutedChange}
+          key={copyParamsKey}
+          fileId={file.id} name={file.name} rate={rate} muted={muted}
+          onRateChange={onRateChange} onMutedChange={onMutedChange}
+          {...common}
         />
       )
     default:
@@ -229,9 +273,5 @@ function ReaderBody({
 }
 
 function Hint({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-      {children}
-    </div>
-  )
+  return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{children}</div>
 }

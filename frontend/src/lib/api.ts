@@ -182,3 +182,91 @@ export const filesApi = {
       { method: 'DELETE' },
     ),
 }
+
+// ---------- Copies ----------
+export type CopyKind =
+  | 'novel_excerpt' | 'novel_format' | 'image_edit' | 'video_edit' | 'format_convert'
+
+export interface RootFileInfo {
+  id: string
+  library_id: string
+  name: string
+  path: string
+  media_type: string
+}
+
+export interface ChainNode {
+  id: string
+  kind: string
+  title: string
+  params: Record<string, unknown>
+}
+
+export interface CopyItem {
+  id: string
+  source_type: 'file' | 'copy'
+  source_id: string
+  root_file_id: string | null
+  kind: CopyKind
+  title: string
+  description: string | null
+  params: Record<string, unknown>
+  artifact_path: string | null
+  favorite: boolean
+  orphaned: boolean
+  child_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface CopyDetail extends CopyItem {
+  resolved_params: Record<string, unknown>
+  chain: ChainNode[]
+  root_file: RootFileInfo | null
+}
+
+export interface CopyList {
+  items: CopyItem[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export interface CopyIn {
+  source_type: 'file' | 'copy'
+  source_id: string
+  kind: CopyKind
+  title: string
+  description?: string
+  params: Record<string, unknown>
+  favorite?: boolean
+}
+
+export interface CopyUpdate {
+  title?: string
+  description?: string
+  params?: Record<string, unknown>
+  favorite?: boolean
+}
+
+export interface CopyQuery {
+  source_type?: 'file' | 'copy'
+  source_id?: string
+  root_file_id?: string
+  kind?: string
+  favorite?: boolean
+  include_orphaned?: boolean
+  limit?: number
+  offset?: number
+}
+
+export const copiesApi = {
+  list: (q: CopyQuery) => apiFetch<CopyList>(`/copies${queryString(q)}`),
+  get: (id: string) => apiFetch<CopyDetail>(`/copies/${id}`),
+  render: (id: string) => apiFetch<CopyDetail>(`/copies/${id}/render`),
+  create: (data: CopyIn) =>
+    apiFetch<CopyDetail>('/copies', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: CopyUpdate) =>
+    apiFetch<CopyDetail>(`/copies/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  remove: (id: string) => apiFetch<void>(`/copies/${id}`, { method: 'DELETE' }),
+}

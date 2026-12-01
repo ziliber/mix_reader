@@ -72,11 +72,20 @@ export function useFileContextMenu(opts: Options = {}) {
               } as ContextMenuItem,
             ]
           : []),
-        {
-          label: '建立副本…',
-          icon: <Copy className="size-4" />,
-          disabled: true, // M3
-        },
+        ...(f.media_type !== 'animation'
+          ? [
+              {
+                label: '建立副本 / 管理副本…',
+                icon: <Copy className="size-4" />,
+                onSelect: () =>
+                  void navigate({
+                    to: '/reader/$fileId',
+                    params: { fileId: f.id },
+                    search: defaultReaderSearch,
+                  }),
+              } as ContextMenuItem,
+            ]
+          : []),
         {
           label: '格式转换…',
           icon: <Scissors className="size-4" />,

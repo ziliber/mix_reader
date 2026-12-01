@@ -208,10 +208,13 @@ async def delete_file(
         except Exception as exc:
             raise BadRequestError(f"Physical delete failed: {exc}") from exc
 
-    # 副本保留但标记 orphaned，不级联丢失（P1/P2）。
+    # 副本（含链式后代）保留但标记 orphaned，不级联丢失（P1/P2）。
     result = await session.execute(
         update(Copy)
-        .where(Copy.source_type == "file", Copy.source_id == file_id)
+        .where(
+            (Copy.root_file_id == file_id)
+            | ((Copy.source_type == "file") & (Copy.source_id == file_id))
+        )
         .values(orphaned=True)
     )
     orphaned = result.rowcount or 0

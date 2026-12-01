@@ -1,3 +1,5 @@
+import json
+
 import structlog
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -10,6 +12,21 @@ logger = structlog.get_logger()
 def error_body(code: str, message: str, detail: dict | None = None) -> dict:
     """统一错误结构：客户端只看到规范化错误，绝不暴露堆栈或内部细节。"""
     return {"code": code, "message": message, "detail": detail or {}}
+
+
+def _safe(value):
+    """Pydantic v2 的 errors() 中可能含 ValueError 等不可 JSON 序列化对象，递归降级为字符串。"""
+    if isinstance(value, Exception):
+        return str(value)
+    if isinstance(value, dict):
+        return {k: _safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple, set)):
+        return [_safe(v) for v in value]
+    try:
+        json.dumps(value)
+        return value
+    except (TypeError, ValueError):
+        return str(value)
 
 
 class AppError(Exception):
@@ -71,7 +88,7 @@ def register_error_handlers(app: FastAPI) -> None:
             content=error_body(
                 "validation_error",
                 "Request validation failed",
-                {"errors": exc.errors()},
+                {"errors": _safe(exc.errors())},
             ),
         )
 
