@@ -1,0 +1,32 @@
+import { z } from 'zod'
+
+// P5：列表筛选 / 排序全部进 URL，刷新可恢复。
+export const librarySearchSchema = z.object({
+  type: z.string().catch('all'),
+  q: z.string().catch(''),
+  fav: z.enum(['0', '1']).catch('0'),
+  tag: z.string().catch(''),
+  sort: z.enum(['name', 'size', 'mtime', 'created_at', 'updated_at']).catch('name'),
+  order: z.enum(['asc', 'desc']).catch('asc'),
+})
+
+export type LibrarySearch = z.infer<typeof librarySearchSchema>
+
+export const defaultLibrarySearch: LibrarySearch = {
+  type: 'all', q: '', fav: '0', tag: '', sort: 'name', order: 'asc',
+}
+
+// P5：阅读位置 / 繁简 / 倍速 / 静音 / 选中副本进 URL。
+export const readerSearchSchema = z.object({
+  p: z.coerce.number().int().min(0).catch(0),
+  simplify: z.enum(['0', '1', 'auto']).catch('auto'),
+  rate: z.coerce.number().min(0.25).max(4).catch(1),
+  muted: z.enum(['0', '1']).catch('1'),
+  copyId: z.string().catch(''),
+})
+
+export type ReaderSearch = z.infer<typeof readerSearchSchema>
+
+export const defaultReaderSearch: ReaderSearch = {
+  p: 0, simplify: 'auto', rate: 1, muted: '1', copyId: '',
+}

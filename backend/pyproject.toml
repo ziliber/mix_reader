@@ -16,6 +16,8 @@ dependencies = [
     "smbprotocol",
     "webdav4[fsspec]",
     "watchdog",
+    "opencc-python-reimplemented",
+    "python-docx",
 ]
 
 [dependency-groups]
