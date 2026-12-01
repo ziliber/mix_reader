@@ -113,7 +113,7 @@ _PRESETS: dict[str, dict] = {
         "ext": "mp4",
         "args": [
             "-map", "0:v:0",
-            "-c:v", "libx265", "-tag:v", "hevc",
+            "-c:v", "libx265",
             "-crf", "24", "-preset", "medium",
             "-c:a", "aac", "-b:a", "96k",
             "-movflags", "+faststart",

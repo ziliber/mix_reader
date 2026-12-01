@@ -170,7 +170,17 @@ async def _convert_media(
         logger.info("convert_run", file=f.path, preset=plan["preset"], cmd=" ".join(cmd[-12:]))
 
         # 运行并解析进度
-        await _run_ffmpeg(cmd, f, progress_cb)
+        try:
+            await _run_ffmpeg(cmd, f, progress_cb)
+        except Exception:
+            # 转换失败：清理 `-y` 可能留下的空/残缺产物，避免占用命名序号
+            if not need_local:
+                try:
+                    await asyncio.to_thread(fs.rm, out_abs)
+                    logger.info("convert_cleanup_artifact", file=f.path, out=out_rel)
+                except Exception:  # noqa: BLE001
+                    pass
+            raise
 
         # 读取产物
         if need_local:
