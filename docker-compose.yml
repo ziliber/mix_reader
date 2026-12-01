@@ -9,6 +9,9 @@ services:
     environment:
       LOG_LEVEL: INFO
       DATA_DIR: /app/data
+      # 单用户 Basic Auth：两者都设置才启用，任一留空则不鉴权。
+      # AUTH_USERNAME: admin
+      # AUTH_PASSWORD: changeme
     volumes:
       - mix-data:/app/data
       # 阅读库根目录挂载示例（按需改为宿主机实际路径）：

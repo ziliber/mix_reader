@@ -1,4 +1,5 @@
 // 类型化 fetch 封装：Base URL 走环境变量，统一错误结构，4xx 不重试、5xx 退避。
+import { authHeader, clearBasicAuth, embedCredential, requireLogin } from '@/lib/auth'
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api'
 
@@ -40,16 +41,33 @@ async function handle<T>(resp: Response): Promise<T> {
 }
 
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = authHeader()
   const resp = await fetch(`${BASE_URL}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: token } : {}),
+      ...init?.headers,
+    },
     ...init,
   })
+
+  // 401：触发登录框（单用户鉴权）。Health 不做登录触发。
+  if (resp.status === 401) {
+    requireLogin()
+    if (!path.startsWith('/health')) {
+      clearBasicAuth()
+    }
+  }
+
   return handle<T>(resp)
 }
 
-/** 二进制/媒体内容直链（img src、video src），走 /api 前缀以便前端反代。 */
+/** 二进制/媒体内容直链（img src、video src），走 /api 前缀以便前端反代。
+ *  启用鉴权时内嵌 Basic 凭证，使 <img>/<video> 等无法带请求头的资源也能加载。 */
 export function contentUrl(fileId: string, download = false): string {
-  return `${BASE_URL}/files/${fileId}/content${download ? '?download=1' : ''}`
+  return embedCredential(
+    `${BASE_URL}/files/${fileId}/content${download ? '?download=1' : ''}`,
+  )
 }
 
 export type Health = {
@@ -583,8 +601,9 @@ export const convertApi = {
       }`,
       { method: 'POST' },
     ),
-  // 副本产物访问 URL
-  artifactUrl: (copyId: string) => `${BASE_URL}/convert/copies/${copyId}/artifact`,
+  // 副本产物访问 URL（media 场景内嵌 Basic 凭证）
+  artifactUrl: (copyId: string) =>
+    embedCredential(`${BASE_URL}/convert/copies/${copyId}/artifact`),
 }
 
 export { BASE_URL }

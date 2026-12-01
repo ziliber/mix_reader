@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 
 from app.api import api_router
 from app.api.health import router as health_router
+from app.core.auth import BasicAuthMiddleware
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
@@ -89,6 +90,9 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         expose_headers=["Mcp-Session-Id"],
     )
+
+    # 单用户 Basic Auth：AUTH_USERNAME + AUTH_PASSWORD 都设置才启用。
+    app.add_middleware(BasicAuthMiddleware)
 
     app.include_router(health_router)
     app.include_router(api_router, prefix="/api")

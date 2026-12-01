@@ -1,15 +1,18 @@
 import * as React from 'react'
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
-import { Columns3, Bookmark, BookOpen, Bot, HelpCircle, ListChecks, Menu, Moon, Settings, Star, Sun, X } from 'lucide-react'
+import { Columns3, Bookmark, BookOpen, Bot, HelpCircle, ListChecks, LogOut, Menu, Moon, Settings, Star, Sun, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { ContextMenuProvider } from '@/components/ui/context-menu'
+import { LoginDialog } from '@/features/auth/LoginDialog'
 import { useIsNarrow } from '@/hooks/useMediaQuery'
 import { applyTheme, useUIStore } from '@/stores/ui'
+import { clearBasicAuth, requireLogin, useAuthState } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 
 export function AppShell() {
   const { sidebarOpen, toggleSidebar, setSidebar, theme, setTheme } = useUIStore()
+  const { authed } = useAuthState()
   const narrow = useIsNarrow()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
 
@@ -45,6 +48,29 @@ export function AppShell() {
           >
             {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </Button>
+          {authed ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => {
+                clearBasicAuth()
+                window.location.reload()
+              }}
+              aria-label="退出登录"
+              title="退出登录"
+            >
+              <LogOut className="size-4" />
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => requireLogin()}
+              title="登录"
+            >
+              登录
+            </Button>
+          )}
         </header>
 
         <div className="flex min-h-0 flex-1">
@@ -124,6 +150,8 @@ export function AppShell() {
             <Outlet />
           </main>
         </div>
+
+        <LoginDialog />
       </div>
     </ContextMenuProvider>
   )

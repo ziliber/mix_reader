@@ -23,6 +23,15 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     cors_origins: list[str] = []
 
+    # 单用户 Basic Auth（个人使用，不支持用户管理/注册）。
+    # 两者都设置则启用鉴权；任一为空则不启用（本地/反代场景可不开）。
+    auth_username: str = ""
+    auth_password: str = ""
+
+    @property
+    def auth_enabled(self) -> bool:
+        return bool(self.auth_username and self.auth_password)
+
     @property
     def data_dir_path(self) -> Path:
         return Path(self.data_dir)
