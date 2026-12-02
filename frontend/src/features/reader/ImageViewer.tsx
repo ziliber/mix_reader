@@ -75,16 +75,16 @@ export function ImageViewer({
   const editing = edit?.editing ?? false
   const stage = edit?.stage ?? 'select'
 
-  // 裁剪/预览变换：把「框内区域」放大填满显示屏（与只读副本一致），并叠加用户缩放。
-  // 注意 100/area.width 为匹配 base fit 布局的放大倍数，需再乘以用户 zoom。
-  const cropTransform: React.CSSProperties = area
-    ? {
-        transform: `scale(${(100 / area.width) * zoom}) translate(${-area.x}%, ${-area.y}%) rotate(${rotation}deg) scaleX(${flipH ? -1 : 1})`,
-        transformOrigin: 'top left',
-      }
-    : {
-        transform: `rotate(${rotation}deg) scaleX(${flipH ? -1 : 1})`,
-      }
+  // 裁剪/预览变换：将「框内区域」平移居中并仅保留该区域，**不放大**——
+// 以与查看态相同的缩放比例显示，裁剪框外部分被溢出裁掉，避免应用裁剪后图片突"被放大"。
+const cropTransform: React.CSSProperties = area
+  ? {
+      transform: `translate(${50 - (area.x + area.width / 2)}%, ${50 - (area.y + area.height / 2)}%) scale(${zoom}) rotate(${rotation}deg) scaleX(${flipH ? -1 : 1})`,
+      transformOrigin: 'center',
+    }
+  : {
+      transform: `rotate(${rotation}deg) scaleX(${flipH ? -1 : 1})`,
+    }
 
   // 查看态 / 只读副本 通用显示：有裁剪则用裁剪变换，否则用缩放+旋转。
   const plainStyle: React.CSSProperties =
@@ -115,7 +115,6 @@ export function ImageViewer({
         {!readonly && editing && stage === 'select' && edit ? (
           <FreeSelectCrop
             src={contentUrl(fileId)}
-            initialCrop={inherited}
             zoom={edit.zoom}
             onCropChange={(a) => edit.setCropPercent(a)}
             onCropComplete={(a) => edit.setCropPercent(a)}
