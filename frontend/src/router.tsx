@@ -2,6 +2,8 @@ import { createRootRoute, createRoute, createRouter } from '@tanstack/react-rout
 
 import { AppShell } from '@/components/AppShell'
 import { AISettingsPage } from '@/features/ai/AISettingsPage'
+import { IndexPage } from '@/features/ai/IndexPage'
+import { RagPage } from '@/features/ai/RagPage'
 import { HelpPage } from '@/features/help/HelpPage'
 import { HomePage } from '@/features/home/HomePage'
 import { LibraryPage } from '@/features/library/LibraryPage'
@@ -11,13 +13,13 @@ import { ReaderPage } from '@/features/reader/ReaderPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { SplitPage } from '@/features/split/SplitPage'
 import { TasksPage } from '@/features/tasks/TasksPage'
-import { librarySearchSchema, readerSearchSchema } from '@/lib/search'
+import { indexSearchSchema, librarySearchSchema, readerSearchSchema } from '@/lib/search'
 
 const rootRoute = createRootRoute({
   component: () => <AppShell />,
 })
 
-const indexRoute = createRoute({
+const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
   component: HomePage,
@@ -47,6 +49,20 @@ const aiSettingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/ai',
   component: AISettingsPage,
+})
+
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/index',
+  validateSearch: (search) => indexSearchSchema.parse(search),
+  component: IndexPage,
+})
+
+const ragRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/rag',
+  validateSearch: (search) => indexSearchSchema.parse(search),
+  component: RagPage,
 })
 
 const organizeRoute = createRoute({
@@ -80,11 +96,13 @@ const helpRoute = createRoute({
 })
 
 const routeTree = rootRoute.addChildren([
-  indexRoute,
+  homeRoute,
   libraryRoute,
   readerRoute,
   settingsRoute,
   aiSettingsRoute,
+  indexRoute,
+  ragRoute,
   organizeRoute,
   collectionsRoute,
   tasksRoute,

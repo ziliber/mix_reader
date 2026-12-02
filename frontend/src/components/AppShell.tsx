@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
-import { Columns3, Bookmark, BookOpen, Bot, HelpCircle, Library, ListChecks, LogOut, Menu, Moon, Settings, Star, Sun, X } from 'lucide-react'
+import { Columns3, Bookmark, BookOpen, Bot, BrainCircuit, FileSearch, HelpCircle, Library, ListChecks, LogOut, Menu, Moon, Settings, Star, Sun, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { ContextMenuProvider } from '@/components/ui/context-menu'
@@ -8,6 +8,7 @@ import { LoginDialog } from '@/features/auth/LoginDialog'
 import { useIsNarrow } from '@/hooks/useMediaQuery'
 import { applyTheme, useUIStore } from '@/stores/ui'
 import { clearBasicAuth, requireLogin, useAuthState } from '@/lib/auth'
+import { defaultIndexSearch } from '@/lib/search'
 import { cn } from '@/lib/utils'
 
 export function AppShell() {
@@ -119,11 +120,27 @@ export function AppShell() {
                 <ListChecks className="size-4" /> 任务中心
               </Link>
               <Link
+                to="/index"
+                search={defaultIndexSearch}
+                className="flex items-center gap-2 rounded-md px-3 py-2 hover:bg-accent"
+                onClick={() => narrow && setSidebar(false)}
+              >
+                <FileSearch className="size-4" /> 索引
+              </Link>
+              <Link
+                to="/rag"
+                search={defaultIndexSearch}
+                className="flex items-center gap-2 rounded-md px-3 py-2 hover:bg-accent"
+                onClick={() => narrow && setSidebar(false)}
+              >
+                <BrainCircuit className="size-4" /> RAG
+              </Link>
+              <Link
                 to="/ai"
                 className="flex items-center gap-2 rounded-md px-3 py-2 hover:bg-accent"
                 onClick={() => narrow && setSidebar(false)}
               >
-                <Bot className="size-4" /> AI / 索引
+                <Bot className="size-4" /> AI 配置
               </Link>
               <Link
                 to="/help"

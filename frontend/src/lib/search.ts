@@ -32,3 +32,11 @@ export type ReaderSearch = z.infer<typeof readerSearchSchema>
 export const defaultReaderSearch: ReaderSearch = {
   p: 0, simplify: 'auto', rate: 1, muted: '1', copyId: '', edit: '0',
 }
+
+// 索引 / RAG 页：搜索词 + 目标库。
+export const indexSearchSchema = z.object({
+  q: z.string().catch(''),
+  library_id: z.string().catch(''),
+})
+export type IndexSearch = z.infer<typeof indexSearchSchema>
+export const defaultIndexSearch: IndexSearch = { q: '', library_id: '' }

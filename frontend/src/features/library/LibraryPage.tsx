@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
-import { ChevronRight, FileText, Film, Folder, FolderOpen, HardDrive, Image as ImageIcon, RefreshCw, Search, Sparkles, X } from 'lucide-react'
+import { ChevronRight, FileText, Film, Folder, FolderOpen, HardDrive, Image as ImageIcon, Search, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -10,16 +10,13 @@ import {
   useEnsureFile,
   useLibrary,
   useLibraryTree,
-  useSyncLibrary,
   useUpdateFile,
 } from '@/features/library/queries'
 import { useFileContextMenu } from '@/features/library/useFileContextMenu'
-import { IndexConfigSection } from '@/features/ai/IndexConfigSection'
-import { BatchEnhanceDialog } from '@/features/ai/BatchEnhanceDialog'
 import { ConvertDialog } from '@/features/convert/ConvertDialog'
 import type { FileItem, TreeFile } from '@/lib/api'
 import { defaultReaderSearch } from '@/lib/search'
-import { cn, formatSize } from '@/lib/utils'
+import { formatSize } from '@/lib/utils'
 
 const MEDIA_ICON: Record<string, React.ReactNode> = {
   novel: <FileText className="size-4" />,
@@ -34,23 +31,32 @@ export function LibraryPage() {
   const search = useSearch({ from: '/library/$libraryId' })
   const navigate = useNavigate({ from: '/library/$libraryId' })
   const { data: library } = useLibrary(libraryId)
-  const syncLib = useSyncLibrary()
   const update = useUpdateFile()
   const remove = useDeleteFile()
   const ensureFile = useEnsureFile(libraryId, search.path)
   const { data: tree, isLoading } = useLibraryTree(libraryId, search.path)
 
   const [keyword, setKeyword] = React.useState('')
+  const [searchMode, setSearchMode] = React.useState<'file' | 'content'>('file')
   const [deleteTarget, setDeleteTarget] = React.useState<TreeFile | null>(null)
   const [renameTarget, setRenameTarget] = React.useState<TreeFile | null>(null)
   const [renameText, setRenameText] = React.useState('')
   const [convertTarget, setConvertTarget] = React.useState<TreeFile | null>(null)
-  const [enhanceOpen, setEnhanceOpen] = React.useState(false)
   const [physical, setPhysical] = React.useState(false)
 
   const setPath = (path: string) => {
     setKeyword('')
     void navigate({ search: (prev) => ({ ...prev, path }), replace: true })
+  }
+
+  /** 双模式搜索：文件名 → 索引页；内容(RAG) → RAG 页。 */
+  const runSearch = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!keyword.trim()) return
+    void navigate({
+      to: searchMode === 'content' ? '/rag' : '/index',
+      search: { q: keyword.trim(), library_id: libraryId },
+    })
   }
 
   /** 打开文件：已入库直接用 file_id；未入库先按需入库再打开。 */
@@ -114,9 +120,8 @@ export function LibraryPage() {
   const crumbsPath = (i: number) => crumbs.slice(0, i + 1).join('/')
 
   // 前端按名称过滤当前目录文件
-  const kw = keyword.trim().toLowerCase()
   const dirs = tree?.dirs ?? []
-  const files = (tree?.files ?? []).filter((f) => !kw || f.name.toLowerCase().includes(kw))
+  const files = tree?.files ?? []
 
   return (
     <div className="flex h-full flex-col">
@@ -124,23 +129,40 @@ export function LibraryPage() {
       <div className="shrink-0 border-b p-3 md:p-4">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto truncate text-lg font-semibold">{library?.name ?? '阅读库'}</h1>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => syncLib.mutate(libraryId)}
-            disabled={syncLib.isPending}
-            title="扫描整个阅读库并入库（用于支持搜索/索引/RAG）"
-          >
-            <RefreshCw className={cn('size-4', syncLib.isPending && 'animate-spin')} />
-            <span className="hidden sm:inline">同步入库</span>
-          </Button>
-          <IndexConfigSection libraryId={libraryId} />
-          <Button variant="outline" size="sm" onClick={() => setEnhanceOpen(true)}>
-            <Sparkles className="size-4" /> 批量AI
-          </Button>
+          {/* 双模式搜索：文件名 → 索引页；文件内容 → RAG 页 */}
+          <form onSubmit={runSearch} className="flex w-full items-center gap-2 sm:w-auto">
+            <select
+              value={searchMode}
+              onChange={(e) => setSearchMode(e.target.value as 'file' | 'content')}
+              className="h-9 shrink-0 rounded-md border border-input bg-background px-2 text-sm"
+              aria-label="搜索方式"
+            >
+              <option value="file">搜文件名</option>
+              <option value="content">搜文件内容</option>
+            </select>
+            <div className="relative min-w-40 flex-1 sm:w-72">
+              <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                placeholder={searchMode === 'file' ? '按文件名/路径搜索…' : '按内容语义搜索…'}
+                className="pl-8 pr-8"
+              />
+              {keyword && (
+                <button
+                  type="button"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  onClick={() => setKeyword('')}
+                >
+                  <X className="size-4" />
+                </button>
+              )}
+            </div>
+            <Button type="submit" size="sm" disabled={!keyword.trim()}>搜索</Button>
+          </form>
         </div>
 
-        {/* 面包屑 + 过滤 */}
+        {/* 面包屑 */}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <nav className="flex min-w-0 items-center gap-0.5 text-sm text-muted-foreground">
             <button
@@ -162,23 +184,6 @@ export function LibraryPage() {
               </React.Fragment>
             ))}
           </nav>
-          <div className="relative ml-auto min-w-40 flex-1 sm:max-w-56">
-            <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              placeholder="过滤当前目录…"
-              className="pl-8 pr-8"
-            />
-            {keyword && (
-              <button
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                onClick={() => setKeyword('')}
-              >
-                <X className="size-4" />
-              </button>
-            )}
-          </div>
         </div>
       </div>
 
@@ -289,13 +294,6 @@ export function LibraryPage() {
           file={convertTarget as unknown as FileItem}
         />
       )}
-
-      {/* AI 批量增强 */}
-      <BatchEnhanceDialog
-        libraryId={libraryId}
-        open={enhanceOpen}
-        onClose={() => setEnhanceOpen(false)}
-      />
     </div>
   )
 }
