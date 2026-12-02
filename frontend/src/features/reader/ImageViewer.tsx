@@ -81,14 +81,18 @@ export function ImageViewer({
   // 非裁剪（查看）态下，放大后可用鼠标拖动平移图片。
   const [pan, setPan] = React.useState({ x: 0, y: 0 })
   const dragRef = React.useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null)
+  const displayRef = React.useRef<HTMLDivElement>(null)
   const imgElRef = React.useRef<HTMLImageElement>(null)
+  // 依据图片实际渲染尺寸（含 transform）与容器尺寸钳制位移，防止拖出视野。
   const clampPan = React.useCallback(
     (t: { x: number; y: number }) => {
       const wrap = displayRef.current
       const img = imgElRef.current
       if (!wrap || !img) return t
-      const ex = Math.max(0, (img.offsetWidth * zoom - wrap.clientWidth) / 2)
-      const ey = Math.max(0, (img.offsetHeight * zoom - wrap.clientHeight) / 2)
+      const ir = img.getBoundingClientRect()
+      const wr = wrap.getBoundingClientRect()
+      const ex = Math.max(0, (ir.width - wr.width) / 2)
+      const ey = Math.max(0, (ir.height - wr.height) / 2)
       return { x: Math.min(ex, Math.max(-ex, t.x)), y: Math.min(ey, Math.max(-ey, t.y)) }
     },
     [zoom],
@@ -96,25 +100,31 @@ export function ImageViewer({
   React.useEffect(() => {
     if (editing) setPan({ x: 0, y: 0 })
   }, [editing])
+  const beginDrag = React.useCallback((e: React.MouseEvent) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    dragRef.current = { sx: e.clientX, sy: e.clientY, ox: pan.x, oy: pan.y }
+    document.body.style.cursor = 'grabbing'
+  }, [pan])
+  const moveDrag = React.useCallback((clientX: number, clientY: number) => {
+    const d = dragRef.current
+    if (!d) return
+    setPan(clampPan({ x: d.ox + (clientX - d.sx), y: d.oy + (clientY - d.sy) }))
+  }, [clampPan])
+  const endDrag = React.useCallback(() => {
+    dragRef.current = null
+    document.body.style.cursor = ''
+  }, [])
   React.useEffect(() => {
-    const wrap = displayRef.current
-    if (!wrap) return
-    const onMove = (e: MouseEvent) => {
-      const d = dragRef.current
-      if (!d) return
-      setPan(clampPan({ x: d.ox + (e.clientX - d.sx), y: d.oy + (e.clientY - d.sy) }))
-    }
-    const onUp = () => {
-      dragRef.current = null
-      document.body.style.cursor = ''
-    }
+    const onMove = (e: MouseEvent) => moveDrag(e.clientX, e.clientY)
+    const onUp = () => endDrag()
     window.addEventListener('mousemove', onMove)
     window.addEventListener('mouseup', onUp)
     return () => {
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', onUp)
     }
-  }, [clampPan])
+  }, [moveDrag, endDrag])
 
   // 裁剪/预览变换：将「框内区域」平移居中并仅保留该区域，**不放大**——
 // 以与查看态相同的缩放比例显示，裁剪框外部分被溢出裁掉，避免应用裁剪后图片突"被放大"。
@@ -137,7 +147,6 @@ export function ImageViewer({
         }
 
   // 鼠标滚轮缩放：查看/预览阶段用原生非被动监听（确保 preventDefault 生效）。
-  const displayRef = React.useRef<HTMLDivElement>(null)
   React.useEffect(() => {
     const el = displayRef.current
     if (!el || !edit) return
@@ -168,12 +177,7 @@ export function ImageViewer({
           <div
             ref={displayRef}
             className={`flex h-full w-full items-center justify-center overflow-hidden ${!editing && zoom > 1 ? 'cursor-grab' : ''}`}
-            onMouseDown={(e) => {
-              // 非裁剪阶段，放大后用鼠标按住拖动平移图片
-              if (e.button !== 0) return
-              dragRef.current = { sx: e.clientX, sy: e.clientY, ox: pan.x, oy: pan.y }
-              document.body.style.cursor = 'grabbing'
-            }}
+            onMouseDown={beginDrag}
           >
             <img
               ref={imgElRef}
