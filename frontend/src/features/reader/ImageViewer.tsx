@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { RotateCw } from 'lucide-react'
 
 import { FreeSelectCrop } from '@/features/reader/FreeSelectCrop'
 import { type OnCreateCopy, param } from '@/features/copies/types'
@@ -29,7 +30,7 @@ export interface ImageEditState {
   setFlipH: (v: boolean) => void
   /** 是否处于“旋转模式”（进入后才显示旋转控件）。 */
   rotateMode: boolean
-  setRotateMode: (v: boolean) => void
+  setRotateMode: (v: boolean | ((prev: boolean) => boolean)) => void
   /** 当前/已预览的裁剪区。 */
   cropPercent: CropArea | null
   setCropPercent: (a: CropArea | null) => void
@@ -199,6 +200,13 @@ export function ImageViewer({
             {edit?.cropPercent
               ? `裁剪已应用：${Math.round(edit.cropPercent.width)}×${Math.round(edit.cropPercent.height)}% · Ctrl+Z 撤销`
               : '旋转角度可拖动滑块或直接输入 · Ctrl+Z 撤销'}
+          </div>
+        )}
+      {/* 旋转模式提示 */}
+        {!editing && edit?.rotateMode && (
+          <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded bg-black/70 px-3 py-1 text-xs text-white/90">
+            <RotateCw className="size-3.5" />
+            旋转模式 · ← / → 调整角度 · 再次点击旋转按钮退出
           </div>
         )}
       </div>

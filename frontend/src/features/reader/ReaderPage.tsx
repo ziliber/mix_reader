@@ -153,6 +153,23 @@ export function ReaderPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [imgEdit])
 
+  // 旋转模式：进入后用方向键调整角度（← 减 / → 加，Ctrl 快捷 5°，实测单次 5° 手感更佳）。
+  React.useEffect(() => {
+    if (!imgEdit.rotateMode) return
+    const step = (e: KeyboardEvent) => (e.shiftKey ? 15 : 5)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        imgEdit.setRotation((r) => (((r + step(e)) % 360) + 360) % 360)
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        imgEdit.setRotation((r) => (((r - step(e)) % 360) + 360) % 360)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [imgEdit.rotateMode]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // 若从右键“编辑图片”进入（URL ?edit=1），自动进入裁剪模式（仅首次）。
   const editBootRef = React.useRef(false)
   React.useEffect(() => {
@@ -551,8 +568,8 @@ function ImageToolbar({
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => edit.setRotateMode(true)}
-            title="进入旋转模式（显示角度滑块）"
+            onClick={() => edit.setRotateMode((v) => !v)}
+            title="进入旋转模式（方向键调整）"
             aria-label="旋转"
           >
             <RotateCw className="size-4" />
@@ -577,19 +594,20 @@ function ImageToolbar({
       <Button variant="ghost" size="icon" onClick={edit.zoomIn} aria-label="放大" title="放大">
         <ZoomIn className="size-4" />
       </Button>
-      {/* 旋转：点击进入旋转模式后才显示角度控件，避免常驻占用空间 */}
-      {edit.rotateMode ? (
-        <AngleControl value={edit.rotation} onChange={(v) => edit.setRotation(v)} />
-      ) : (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="旋转"
-          title="旋转"
-          onClick={() => edit.setRotateMode(true)}
-        >
-          <RotateCw className="size-4" />
-        </Button>
+      {/* 旋转：点击进入旋转模式（方向键调整），再次点击退出 */}
+      <Button
+        variant={edit.rotateMode ? 'default' : 'ghost'}
+        size="icon"
+        aria-label="旋转"
+        title={edit.rotateMode ? '退出旋转模式' : '进入旋转模式（方向键调整角度）'}
+        onClick={() => edit.setRotateMode((v) => !v)}
+      >
+        <RotateCw className="size-4" />
+      </Button>
+      {edit.rotateMode && (
+        <span className="shrink-0 text-xs text-muted-foreground hidden md:inline">
+          {Math.round(((edit.rotation % 360) + 360) % 360)}° · ←→
+        </span>
       )}
       <Button variant="default" size="sm" onClick={() => edit.setEditing(true)} aria-label="裁剪" title="进入框选裁剪">
         <Scissors className="size-4" />
