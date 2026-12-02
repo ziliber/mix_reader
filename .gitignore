@@ -28,3 +28,6 @@ Thumbs.db
 
 # WorkBuddy 工作区数据（不进版本库）
 .workbuddy/
+
+# npm lock 冗余：本项目使用 bun (bun.lock)
+frontend/package-lock.json

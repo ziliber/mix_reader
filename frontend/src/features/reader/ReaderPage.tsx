@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import {
   ArrowLeft, Bookmark, BookmarkCheck, Copy, ExternalLink, FileOutput, Languages,
   Layers, MoreHorizontal, RotateCcw, RotateCw, Scissors, Sparkles,
-  Star, ZoomIn, ZoomOut,
+  Star, Undo2, ZoomIn, ZoomOut,
 } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
@@ -93,6 +93,18 @@ export function ReaderPage() {
 
   // 图片编辑状态（受控，工具条在标题栏右侧）——仅对原件（非副本）启用。
   const imgEdit = useImageEdit(requestCreate, copyParams)
+
+  // 裁剪预览阶段支持 Ctrl+Z 撤销。
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return
+      if (!imgEdit.editing || imgEdit.stage !== 'preview') return
+      e.preventDefault()
+      imgEdit.undo()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [imgEdit])
 
   // 若从右键“编辑图片”进入（URL ?edit=1），自动进入裁剪模式（仅首次）。
   const editBootRef = React.useRef(false)
@@ -374,6 +386,43 @@ function Hint({ children }: { children: React.ReactNode }) {
 
 /** 图片编辑工具条（原件查看/编辑态）：放标题栏右侧，核心缩放常显，旋转/翻转/复位/保存折叠到“⋯”。
  *  缩放不设上限（任意倍数）。点击“裁剪”进入/退出剪裁模式。 */
+/** 任意角度旋转控件：拖动滑块（鼠标拖动）+ 数字输入精确角度。 */
+function AngleControl({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const norm = ((value % 360) + 360) % 360
+  return (
+    <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+      <RotateCw className="size-4 shrink-0" />
+      <input
+        type="range"
+        min={0}
+        max={359}
+        step={1}
+        value={Math.round(norm)}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="h-1.5 w-20 cursor-pointer accent-foreground"
+        title="拖动旋转角度"
+        aria-label="旋转角度滑块"
+      />
+      <input
+        type="number"
+        min={0}
+        max={359}
+        value={Math.round(norm)}
+        onChange={(e) => {
+          const v = Number(e.target.value)
+          if (!Number.isNaN(v)) onChange(((v % 360) + 360) % 360)
+        }}
+        className="h-7 w-14 rounded border bg-transparent px-1 text-center text-xs tabular-nums"
+        title="输入旋转角度"
+        aria-label="旋转角度"
+      />
+      <span>°</span>
+    </span>
+  )
+}
+
+/** 图片编辑工具条（原件/编辑态）：放标题栏右侧。
+ *  查看态：缩放 + 任意角度旋转 + 裁剪入口；编辑态（框选/预览）专注裁剪与创建副本。 */
 function ImageToolbar({
   edit,
   openMenu,
@@ -384,28 +433,54 @@ function ImageToolbar({
   const menuItems = (e: React.MouseEvent): ContextMenuItem[] => {
     e.preventDefault()
     return [
-      { label: '旋转 90°', icon: <RotateCw className="size-4" />, onSelect: edit.rotate },
+      { label: '旋转 90°', icon: <RotateCw className="size-4" />, onSelect: () => edit.setRotation((r) => (((r + 90) % 360) + 360) % 360) },
       { label: '水平翻转', icon: <Scissors className="size-4" />, onSelect: edit.flip },
       { label: '复位', icon: <RotateCcw className="size-4" />, onSelect: edit.reset },
     ]
   }
-  // 编辑（框选裁剪）态：专注“拖框选区 → 裁剪”的单一动作，隐藏缩放等与选区无关的工具。
-  if (edit.editing) {
+
+  // 编辑·框选阶段：拖框选区 → 应用裁剪
+  if (edit.editing && edit.stage === 'select') {
     return (
       <div className="flex shrink-0 items-center gap-1.5">
-        <Button variant="ghost" size="sm" onClick={() => edit.setEditing(false)} title="退出裁剪模式" aria-label="取消裁剪">
+        <Button variant="ghost" size="sm" onClick={() => edit.setEditing(false)} title="退出裁剪" aria-label="取消">
           取消
         </Button>
-        <Button size="sm" onClick={edit.save} title="只保留裁剪框内的内容，保存为编辑副本" aria-label="裁剪">
+        <Button size="sm" disabled onClick={() => {}} title="请先框选并应用裁剪">
+          <Copy className="size-4" />
+          <span className="hidden sm:inline">创建副本</span>
+        </Button>
+        <Button size="sm" onClick={edit.applyCrop} title="应用裁剪并预览（Ctrl+Z 可撤销）" aria-label="应用裁剪">
           <Scissors className="size-4" />
-          <span className="hidden sm:inline">裁剪</span>
+          <span className="hidden sm:inline">应用裁剪</span>
         </Button>
       </div>
     )
   }
+
+  // 编辑·预览阶段：显示裁剪结果 + 任意角度旋转 + 撤销 + 创建副本
+  if (edit.editing && edit.stage === 'preview') {
+    return (
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+        <Button variant="ghost" size="sm" onClick={() => { edit.reset(); edit.setEditing(false) }} title="取消并放弃当前编辑，回到原图" aria-label="取消">
+          取消
+        </Button>
+        <Button variant="ghost" size="sm" onClick={edit.undo} disabled={!edit.canUndo} title="撤销（Ctrl+Z）" aria-label="撤销">
+          <Undo2 className="size-4" />
+          <span className="hidden sm:inline">撤销</span>
+        </Button>
+        <AngleControl value={edit.rotation} onChange={(v) => edit.setRotation(v)} />
+        <Button size="sm" onClick={edit.createCopy} title="把当前裁剪/旋转结果创建为编辑副本" aria-label="创建副本">
+          <Copy className="size-4" />
+          <span className="hidden sm:inline">创建副本</span>
+        </Button>
+      </div>
+    )
+  }
+
+  // 查看态
   return (
-    <div className="flex shrink-0 items-center gap-0.5">
-      {/* 核心缩放（查看态可用，任意倍数） */}
+    <div className="flex shrink-0 flex-wrap items-center gap-0.5">
       <Button variant="ghost" size="icon" onClick={edit.zoomOut} aria-label="缩小" title="缩小">
         <ZoomOut className="size-4" />
       </Button>
@@ -413,11 +488,12 @@ function ImageToolbar({
       <Button variant="ghost" size="icon" onClick={edit.zoomIn} aria-label="放大" title="放大">
         <ZoomIn className="size-4" />
       </Button>
-      <Button variant="default" size="sm" onClick={() => edit.setEditing(true)} aria-label="裁剪" title="框选裁剪">
+      <AngleControl value={edit.rotation} onChange={(v) => edit.setRotation(v)} />
+      <Button variant="default" size="sm" onClick={() => edit.setEditing(true)} aria-label="裁剪" title="进入框选裁剪">
         <Scissors className="size-4" />
         <span className="hidden sm:inline">裁剪</span>
       </Button>
-      {/* 折叠：旋转 / 翻转 / 复位 */}
+      {/* 折叠：旋转90 / 翻转 / 复位 */}
       <Button
         variant="ghost"
         size="icon"
