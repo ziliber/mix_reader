@@ -462,7 +462,7 @@ function ImageToolbar({
   const menuItems = (e: React.MouseEvent): ContextMenuItem[] => {
     e.preventDefault()
     return [
-      { label: '旋转 90°', icon: <RotateCw className="size-4" />, onSelect: () => edit.setRotation((r) => (((r + 90) % 360) + 360) % 360) },
+      { label: '旋转 90°', icon: <RotateCw className="size-4" />, onSelect: () => { edit.setRotateMode(true); edit.setRotation((r) => (((r + 90) % 360) + 360) % 360) } },
       { label: '水平翻转', icon: <Scissors className="size-4" />, onSelect: edit.flip },
       { label: '复位', icon: <RotateCcw className="size-4" />, onSelect: edit.reset },
     ]
@@ -498,7 +498,20 @@ function ImageToolbar({
           <Undo2 className="size-4" />
           <span className="hidden sm:inline">撤销</span>
         </Button>
-        <AngleControl value={edit.rotation} onChange={(v) => edit.setRotation(v)} />
+        {edit.rotateMode ? (
+          <AngleControl value={edit.rotation} onChange={(v) => edit.setRotation(v)} />
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => edit.setRotateMode(true)}
+            title="进入旋转模式（显示角度滑块）"
+            aria-label="旋转"
+          >
+            <RotateCw className="size-4" />
+            <span className="hidden sm:inline">旋转</span>
+          </Button>
+        )}
         <Button size="sm" onClick={edit.createCopy} title="把当前裁剪/旋转结果创建为编辑副本" aria-label="创建副本">
           <Copy className="size-4" />
           <span className="hidden sm:inline">创建副本</span>
@@ -517,7 +530,20 @@ function ImageToolbar({
       <Button variant="ghost" size="icon" onClick={edit.zoomIn} aria-label="放大" title="放大">
         <ZoomIn className="size-4" />
       </Button>
-      <AngleControl value={edit.rotation} onChange={(v) => edit.setRotation(v)} />
+      {/* 旋转：点击进入旋转模式后才显示角度控件，避免常驻占用空间 */}
+      {edit.rotateMode ? (
+        <AngleControl value={edit.rotation} onChange={(v) => edit.setRotation(v)} />
+      ) : (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="旋转"
+          title="旋转"
+          onClick={() => edit.setRotateMode(true)}
+        >
+          <RotateCw className="size-4" />
+        </Button>
+      )}
       <Button variant="default" size="sm" onClick={() => edit.setEditing(true)} aria-label="裁剪" title="进入框选裁剪">
         <Scissors className="size-4" />
         <span className="hidden sm:inline">裁剪</span>

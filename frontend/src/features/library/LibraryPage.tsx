@@ -26,6 +26,16 @@ const MEDIA_ICON: Record<string, React.ReactNode> = {
   other: <FileText className="size-4" />,
 }
 
+/** 文件类型筛选项（与 utils.MEDIA_LABELS 对应）。 */
+const TYPE_FILTERS: { value: string; label: string }[] = [
+  { value: 'all', label: '全部' },
+  { value: 'novel', label: '小说' },
+  { value: 'image', label: '图片' },
+  { value: 'animation', label: '动图' },
+  { value: 'video', label: '视频' },
+  { value: 'other', label: '其他' },
+]
+
 export function LibraryPage() {
   const { libraryId } = useParams({ from: '/library/$libraryId' })
   const search = useSearch({ from: '/library/$libraryId' })
@@ -38,6 +48,7 @@ export function LibraryPage() {
 
   const [keyword, setKeyword] = React.useState('')
   const [searchMode, setSearchMode] = React.useState<'file' | 'content'>('file')
+  const [typeFilter, setTypeFilter] = React.useState('all')
   const [deleteTarget, setDeleteTarget] = React.useState<TreeFile | null>(null)
   const [renameTarget, setRenameTarget] = React.useState<TreeFile | null>(null)
   const [renameText, setRenameText] = React.useState('')
@@ -122,6 +133,9 @@ export function LibraryPage() {
   // 前端按名称过滤当前目录文件
   const dirs = tree?.dirs ?? []
   const files = tree?.files ?? []
+  // 按文件类型筛选
+  const filteredFiles =
+    typeFilter === 'all' ? files : files.filter((f) => f.media_type === typeFilter)
 
   return (
     <div className="flex h-full flex-col">
@@ -162,7 +176,7 @@ export function LibraryPage() {
           </form>
         </div>
 
-        {/* 面包屑 */}
+        {/* 面包屑 + 类型筛选 */}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <nav className="flex min-w-0 items-center gap-0.5 text-sm text-muted-foreground">
             <button
@@ -184,6 +198,18 @@ export function LibraryPage() {
               </React.Fragment>
             ))}
           </nav>
+          {/* 文件类型筛选 */}
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            className="ml-auto h-8 shrink-0 rounded-md border border-input bg-background px-2 text-sm"
+            aria-label="文件类型筛选"
+            title="按文件类型筛选"
+          >
+            {TYPE_FILTERS.map((t) => (
+              <option key={t.value} value={t.value}>{t.label}</option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -191,10 +217,10 @@ export function LibraryPage() {
       <div className="min-h-0 flex-1 overflow-y-auto p-1.5 md:p-2">
         {isLoading ? (
           <p className="p-6 text-sm text-muted-foreground">加载中…</p>
-        ) : (tree?.dirs.length === 0 && files.length === 0) ? (
+        ) : (tree?.dirs.length === 0 && filteredFiles.length === 0) ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
             <FolderOpen className="size-8" />
-            <p>当前目录为空。</p>
+            <p>{typeFilter === 'all' ? '当前目录为空。' : '当前目录没有该类型的文件。'}</p>
           </div>
         ) : (
           <div className="space-y-px">
@@ -212,7 +238,7 @@ export function LibraryPage() {
             ))}
 
             {/* 文件 */}
-            {files.map((f) => (
+            {filteredFiles.map((f) => (
               <div
                 key={`${f.path}:${f.name}`}
                 className="group flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-accent"

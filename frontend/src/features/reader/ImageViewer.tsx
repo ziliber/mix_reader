@@ -27,6 +27,9 @@ export interface ImageEditState {
   setRotation: (r: number | ((prev: number) => number)) => void
   flipH: boolean
   setFlipH: (v: boolean) => void
+  /** 是否处于“旋转模式”（进入后才显示旋转控件）。 */
+  rotateMode: boolean
+  setRotateMode: (v: boolean) => void
   /** 当前/已预览的裁剪区。 */
   cropPercent: CropArea | null
   setCropPercent: (a: CropArea | null) => void
@@ -72,10 +75,11 @@ export function ImageViewer({
   const editing = edit?.editing ?? false
   const stage = edit?.stage ?? 'select'
 
-  // 裁剪/预览变换：把「框内区域」放大填满显示屏（与只读副本一致）。
+  // 裁剪/预览变换：把「框内区域」放大填满显示屏（与只读副本一致），并叠加用户缩放。
+  // 注意 100/area.width 为匹配 base fit 布局的放大倍数，需再乘以用户 zoom。
   const cropTransform: React.CSSProperties = area
     ? {
-        transform: `scale(${100 / area.width}) translate(${-area.x}%, ${-area.y}%) rotate(${rotation}deg) scaleX(${flipH ? -1 : 1})`,
+        transform: `scale(${(100 / area.width) * zoom}) translate(${-area.x}%, ${-area.y}%) rotate(${rotation}deg) scaleX(${flipH ? -1 : 1})`,
         transformOrigin: 'top left',
       }
     : {
@@ -87,6 +91,22 @@ export function ImageViewer({
     area != null
       ? cropTransform
       : { transform: `scale(${zoom}) rotate(${rotation}deg) scaleX(${flipH ? -1 : 1})` }
+
+  // 鼠标滚轮缩放：查看/预览阶段用原生非被动监听（确保 preventDefault 生效）。
+  const displayRef = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    const el = displayRef.current
+    if (!el || !edit) return
+    const onWheel = (e: WheelEvent) => {
+      // 进入编辑·框选阶段不拦截滚轮（避免干扰拖框）
+      if (edit.editing && edit.stage === 'select') return
+      e.preventDefault()
+      const factor = e.deltaY > 0 ? 0.9 : 1.1
+      edit.setZoom((z) => +Math.max(0.1, z * factor).toFixed(4))
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [edit])
 
   return (
     <div className="flex h-full flex-col bg-neutral-950 dark:bg-black">
@@ -101,7 +121,10 @@ export function ImageViewer({
           />
         ) : (
           /* 编辑·预览阶段 / 查看态 / 只读副本 */
-          <div className="flex h-full w-full items-center justify-center overflow-hidden">
+          <div
+            ref={displayRef}
+            className="flex h-full w-full items-center justify-center overflow-hidden"
+          >
             <img
               src={contentUrl(fileId)}
               alt={name}
@@ -144,6 +167,7 @@ export function useImageEdit(
   const [zoom, setZoom] = React.useState(1)
   const [rotation, setRotation] = React.useState(0)
   const [flipH, setFlipH] = React.useState(false)
+  const [rotateMode, setRotateMode] = React.useState(false)
   const [cropPercent, setCropPercent] = React.useState<CropArea | null>(null)
   const [history, setHistory] = React.useState<CropArea[]>([])
   const [displayRotation, setDisplayRotation] = React.useState(0)
@@ -173,6 +197,7 @@ export function useImageEdit(
       setZoom(1)
       setDisplayRotation(0)
       setDisplayFlipH(false)
+      setRotateMode(false)
     }
     _setEditing(v)
   }, [])
@@ -250,6 +275,8 @@ export function useImageEdit(
     setRotation,
     flipH,
     setFlipH,
+    rotateMode,
+    setRotateMode,
     cropPercent,
     setCropPercent,
     zoomIn: () => setZoom((v) => +(v + 0.2).toFixed(2)),
@@ -260,6 +287,7 @@ export function useImageEdit(
       setZoom(1)
       setRotation(0)
       setFlipH(false)
+      setRotateMode(false)
       setHistory([])
       setApplied(false)
       setStage('select')

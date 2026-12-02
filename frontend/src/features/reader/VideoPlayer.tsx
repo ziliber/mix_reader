@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { Video, VideoPlayer as VideoJsProvider } from '@videojs/react/video'
-import { Copy, Repeat, Volume2, VolumeX } from 'lucide-react'
+import { Copy, Maximize, Minimize2, Repeat, Scan, Volume2, VolumeX } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { type OnCreateCopy, param } from '@/features/copies/types'
@@ -13,6 +13,19 @@ const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3]
 const MIN_RATE = 0.1
 const MAX_RATE = 4
 const round10 = (n: number) => Math.round(n * 10) / 10
+
+/** 视频显示方式：contain=保持原缩放(黑边)；cover=铺满区域(裁切)；original=原始尺寸(可拖动)。 */
+type VideoFit = 'contain' | 'cover' | 'original'
+const FIT_KEY = 'mix-reader:video-fit'
+const readFit = (): VideoFit => {
+  try {
+    const v = window.localStorage.getItem(FIT_KEY)
+    if (v === 'cover' || v === 'original') return v
+  } catch {
+    /* ignore */
+  }
+  return 'contain'
+}
 
 // ---------- 视频快捷键（PotPlayer 风格）----------
 // C 加速 +0.1 / Z 减速 -0.1 / X 恢复 1.0
@@ -77,6 +90,19 @@ export function VideoPlayer({
   const [crop, setCrop] = React.useState<{ x: number; y: number; width: number; height: number }>(
     { x: 0, y: 0, width: 1, height: 1 },
   )
+  const [fit, setFit] = React.useState<VideoFit>(readFit)
+
+  const cycleFit = React.useCallback(() => {
+    setFit((f) => {
+      const next: VideoFit = f === 'contain' ? 'cover' : f === 'cover' ? 'original' : 'contain'
+      try {
+        window.localStorage.setItem(FIT_KEY, next)
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+  }, [])
 
   // ---------- 视频快捷键（C/Z/X 倍速，[/] 循环区间，PotPlayer 风格）----------
   // 通过 stable ref 对象路由，避免 stale 闭包；window 级监听 + “最后激活的播放器”，
@@ -191,7 +217,14 @@ export function VideoPlayer({
   return (
     <VideoJsProvider>
       <div className="flex h-full flex-col bg-black">
-        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+        <div
+          className={
+            fit === 'original'
+              ? 'relative min-h-0 flex-1 overflow-auto'
+              : 'relative flex min-h-0 flex-1 items-center justify-center overflow-hidden'
+          }
+          style={fit === 'original' ? { position: 'relative' } : undefined}
+        >
           <Video
             ref={videoRef}
             src={contentUrl(fileId)}
@@ -201,7 +234,18 @@ export function VideoPlayer({
             preload="metadata"
             tabIndex={0}
             onPointerDown={handleActivate}
-            className="max-h-full max-w-full"
+            className={
+              fit === 'original'
+                ? 'block h-auto w-auto max-w-none'
+                : 'max-h-full max-w-full'
+            }
+            style={
+              fit === 'cover'
+                ? { objectFit: 'cover', width: '100%', height: '100%' }
+                : fit === 'original'
+                  ? { width: 'auto', height: 'auto' }
+                  : undefined
+            }
             onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
             onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
             onRateChange={(e) => !readonly && onRateChange(e.currentTarget.playbackRate)}
@@ -225,6 +269,23 @@ export function VideoPlayer({
 
         <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 border-t border-white/10 bg-neutral-900 px-3 py-2 text-xs text-neutral-200">
           <span className="max-w-40 truncate" title={name}>{name}</span>
+          {/* 显示方式切换：保持缩放 → 铺满 → 原始尺寸 */}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-neutral-200 hover:bg-white/10 hover:text-white"
+            onClick={cycleFit}
+            title="切换显示方式（保持缩放 / 铺满 / 原始尺寸）"
+          >
+            {fit === 'cover' ? (
+              <Maximize className="size-4" />
+            ) : fit === 'original' ? (
+              <Scan className="size-4" />
+            ) : (
+              <Minimize2 className="size-4" />
+            )}
+            {fit === 'cover' ? '铺满' : fit === 'original' ? '原始' : '缩放'}
+          </Button>
           <Button variant="ghost" size="sm" className="text-neutral-200 hover:bg-white/10 hover:text-white" onClick={() => onMutedChange(!effectiveMuted)} disabled={readonly}>
             {effectiveMuted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
             {effectiveMuted ? '已静音' : '有声'}
