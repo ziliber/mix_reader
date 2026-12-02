@@ -475,7 +475,7 @@ function ImageToolbar({
         <Button variant="ghost" size="sm" onClick={() => edit.setEditing(false)} title="退出裁剪" aria-label="取消">
           取消
         </Button>
-        <Button size="sm" disabled onClick={() => {}} title="请先框选并应用裁剪">
+        <Button size="sm" onClick={edit.createCopy} title="直接创建当前图片的编辑副本">
           <Copy className="size-4" />
           <span className="hidden sm:inline">创建副本</span>
         </Button>

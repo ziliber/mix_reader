@@ -116,6 +116,7 @@ export function ImageViewer({
           <FreeSelectCrop
             src={contentUrl(fileId)}
             initialCrop={inherited}
+            zoom={edit.zoom}
             onCropChange={(a) => edit.setCropPercent(a)}
             onCropComplete={(a) => edit.setCropPercent(a)}
           />
@@ -185,22 +186,21 @@ export function useImageEdit(
     setFlipH(param<boolean>(copyParams, 'flip_h', false))
   }, [copyParams])
 
-  // 进入编辑态：重置为框选原图，清空历史与已应用标记。
+  // 进入编辑态：进入框选裁剪。为让“点击裁剪”后图片缩放不突变，
+  // 保留当前 zoom（不重置），并用 FreeSelectCrop 以该 zoom 显示原图；
+  // 仅清空历史、已应用标记与裁剪选区，旋转/翻转则在裁剪间保持。
   const setEditing = React.useCallback((v: boolean) => {
     if (v) {
       setStage('select')
       setApplied(false)
       setHistory([])
       setCropPercent(null)
-      setRotation(0)
-      setFlipH(false)
-      setZoom(1)
-      setDisplayRotation(0)
-      setDisplayFlipH(false)
+      setDisplayRotation(rotation)
+      setDisplayFlipH(flipH)
       setRotateMode(false)
     }
     _setEditing(v)
-  }, [])
+  }, [rotation, flipH])
 
   /** 应用当前框选到预览：记录历史，进入预览阶段。 */
   const applyCrop = () => {
@@ -242,7 +242,7 @@ export function useImageEdit(
 
   /**
    * 创建副本：把当前编辑结果（裁剪 + 旋转 + 翻转）交给父级弹出创建框。
-   * 与「应用/撤销」独立：仅当已有编辑内容时由标题栏按钮触发。
+   * 任何状态下都可创建：已应用裁剪用裁剪区，否则用全图，始终带上当前缩放/旋转/翻转。
    */
   const createCopy = () => {
     if (!onCreateCopy) return

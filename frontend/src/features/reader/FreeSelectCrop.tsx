@@ -34,11 +34,14 @@ type DragMode = 'create' | 'move' | 'resize'
 export function FreeSelectCrop({
   src,
   initialCrop,
+  zoom = 1,
   onCropChange,
   onCropComplete,
 }: {
   src: string
   initialCrop?: CropArea | null
+  /** 显示缩放倍率（1=适合容器）。传入当前查看缩放，避免进入裁剪态时图片突然变化。 */
+  zoom?: number
   onCropChange: (percent: CropArea) => void
   onCropComplete: (percent: CropArea) => void
 }) {
@@ -65,9 +68,11 @@ export function FreeSelectCrop({
       if (!img.naturalWidth) return
       const cw = el.clientWidth
       const ch = el.clientHeight
-      const scale = Math.min(cw / img.naturalWidth, ch / img.naturalHeight)
-      const w = img.naturalWidth * scale
-      const h = img.naturalHeight * scale
+      const baseScale = Math.min(cw / img.naturalWidth, ch / img.naturalHeight)
+      const z = zoom && zoom > 0 ? zoom : 1
+      // 适配坐标系：显示尺寸乘以 zoom，并居中。容器 overflow-hidden 截去超出部分。
+      const w = img.naturalWidth * baseScale * z
+      const h = img.naturalHeight * baseScale * z
       const box: FitBox = { x: (cw - w) / 2, y: (ch - h) / 2, w, h }
       fitRef.current = box
       setFit(box)
@@ -76,7 +81,7 @@ export function FreeSelectCrop({
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [zoom])
 
   // 首次建立选区（默认全图）
   React.useEffect(() => {
@@ -210,7 +215,7 @@ export function FreeSelectCrop({
         src={src}
         alt=""
         draggable={false}
-        className="pointer-events-none absolute max-h-full max-w-full object-contain"
+        className="pointer-events-none absolute select-none object-contain"
         style={fit ? { left: fit.x, top: fit.y, width: fit.w, height: fit.h } : undefined}
       />
       {sel && (
