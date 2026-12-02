@@ -26,6 +26,7 @@ import { TextReader } from '@/features/reader/TextReader'
 import { VideoPlayer } from '@/features/reader/VideoPlayer'
 import { useIsNarrow } from '@/hooks/useMediaQuery'
 import type { CopyItem, FileItem, TagTarget } from '@/lib/api'
+import { filesApi } from '@/lib/api'
 import { defaultLibrarySearch } from '@/lib/search'
 import { MEDIA_LABELS } from '@/lib/utils'
 
@@ -92,6 +93,49 @@ export function ReaderPage() {
       params: {}, // 空参数 = 完全继承父副本，服务端按链合并
       defaultTitle: `${parent.title} · 副本`,
     })
+
+  /**
+   * 「建立副本…」（原件右键）真正创建副本：按文件类型用合法参数打开创建框。
+   * - 图片/视频：用可校验通过的空编辑参数；
+   * - 文本：取全文生成 text_excerpt 全文副本。
+   */
+  const requestPlainCopy = async () => {
+    if (!file) return
+    if (file.media_type === 'image') {
+      requestCreate({ kind: 'image_edit', params: { zoom: 1 }, defaultTitle: `图片副本 · ${file.name}` })
+      return
+    }
+    if (file.media_type === 'video') {
+      requestCreate({ kind: 'video_edit', params: { muted: false, playback_rate: 1 }, defaultTitle: `视频副本 · ${file.name}` })
+      return
+    }
+    if (file.media_type === 'text') {
+      try {
+        const r = await filesApi.text(file.id, {})
+        const fullText = (r.paragraphs ?? []).join('\n').trim()
+        if (!fullText) {
+          setSidebarOpen(true)
+          return
+        }
+        requestCreate({
+          kind: 'text_excerpt',
+          params: {
+            text: fullText,
+            start_offset: 0,
+            end_offset: fullText.length,
+            source_sha256: '',
+          },
+          defaultTitle: `全文副本 · ${file.name}`,
+        })
+      } catch {
+        // 正文读取失败时回退：打开副本侧栏让用户操作
+        setSidebarOpen(true)
+      }
+      return
+    }
+    // 其它类型：无副本派生能力，只展开侧栏
+    setSidebarOpen(true)
+  }
 
   // 图片编辑状态（受控，工具条在标题栏右侧）——仅对原件（非副本）启用。
   const imgEdit = useImageEdit(requestCreate, copyParams)
@@ -161,7 +205,7 @@ export function ReaderPage() {
         icon: <Copy className="size-4" />,
         onSelect: () => activeCopyId
           ? setSearch({ copyId: '' })
-          : setSidebarOpen(true),
+          : void requestPlainCopy(),
       },
       ...(file.media_type === 'image' && !activeCopyId
         ? [{
