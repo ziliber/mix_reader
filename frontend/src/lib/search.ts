@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-// P5：列表筛选 / 排序全部进 URL，刷新可恢复。
+// P5：列表筛选 / 排序全部进 URL，刷新可恢复；path 为目录树当前相对路径。
 export const librarySearchSchema = z.object({
   type: z.string().catch('all'),
   q: z.string().catch(''),
@@ -8,12 +8,13 @@ export const librarySearchSchema = z.object({
   tag: z.string().catch(''),
   sort: z.enum(['name', 'size', 'mtime', 'created_at', 'updated_at']).catch('name'),
   order: z.enum(['asc', 'desc']).catch('asc'),
+  path: z.string().catch(''),
 })
 
 export type LibrarySearch = z.infer<typeof librarySearchSchema>
 
 export const defaultLibrarySearch: LibrarySearch = {
-  type: 'all', q: '', fav: '0', tag: '', sort: 'name', order: 'asc',
+  type: 'all', q: '', fav: '0', tag: '', sort: 'name', order: 'asc', path: '',
 }
 
 // P5：阅读位置 / 繁简 / 倍速 / 静音 / 选中副本 / 图片编辑态进 URL。

@@ -104,6 +104,23 @@ export interface LibraryIn {
   auto_sync_interval_s?: number
 }
 
+/** 目录树里的一个文件：disk 实时列出；已按需入库的才有 file_id（可打开/收藏/副本）。 */
+export interface TreeFile {
+  name: string
+  path: string
+  size: number
+  media_type: string
+  file_id: string | null
+  missing: boolean
+}
+
+export interface TreeResult {
+  path: string
+  parent: string
+  dirs: string[]
+  files: TreeFile[]
+}
+
 export const librariesApi = {
   list: () => apiFetch<Library[]>('/libraries'),
   get: (id: string) => apiFetch<Library>(`/libraries/${id}`),
@@ -117,6 +134,15 @@ export const librariesApi = {
   browse: (id: string, path = '') =>
     apiFetch<{ name: string; path: string; type: string; size: number | null }[]>(
       `/libraries/${id}/browse?path=${encodeURIComponent(path)}`,
+    ),
+  // 目录树：实时读取文件系统，不依赖全量入库。
+  tree: (id: string, path = '') =>
+    apiFetch<TreeResult>(`/libraries/${id}/tree?path=${encodeURIComponent(path)}`),
+  // 点开文件时按需入库，返回稳定 file_id。
+  ensureFile: (id: string, path: string) =>
+    apiFetch<{ file_id: string; media_type: string; created: boolean }>(
+      `/libraries/${id}/ensure-file`,
+      { method: 'POST', body: JSON.stringify({ path }) },
     ),
 }
 

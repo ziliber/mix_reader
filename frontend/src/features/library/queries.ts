@@ -23,6 +23,27 @@ export function useLibrary(id: string) {
   })
 }
 
+/** 目录树：实时读取文件系统（不依赖全量入库）。path 为库内相对路径。 */
+export function useLibraryTree(libraryId: string, path: string) {
+  return useQuery({
+    queryKey: ['libraries', 'tree', libraryId, path],
+    queryFn: () => librariesApi.tree(libraryId, path),
+    enabled: !!libraryId,
+  })
+}
+
+/** 点开文件时按需入库，返回稳定 file_id（供阅读/收藏/副本等使用）。 */
+export function useEnsureFile(libraryId: string, currentPath: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (path: string) => librariesApi.ensureFile(libraryId, path),
+    onSuccess: () => {
+      // 入库后刷新当前目录 tree，让该文件带上 file_id
+      qc.invalidateQueries({ queryKey: ['libraries', 'tree', libraryId, currentPath] })
+    },
+  })
+}
+
 export function useCreateLibrary() {
   const qc = useQueryClient()
   return useMutation({
