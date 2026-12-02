@@ -7,7 +7,15 @@ from app.core.db import SessionLocal
 from app.main import app
 from app.models.file import File
 from app.models.library import Library
-from app.models.organization import Collection, CollectionItem, History, Setting, Tag, Tagging
+from app.models.organization import (
+    Collection,
+    CollectionItem,
+    Favorite,
+    History,
+    Setting,
+    Tag,
+    Tagging,
+)
 
 
 async def _make(session, tmp_path):
@@ -27,6 +35,7 @@ async def _cleanup(session, lib, f):
     await session.execute(delete(Tagging).where(Tagging.target_id == f.id))
     await session.execute(delete(CollectionItem).where(CollectionItem.target_id == f.id))
     await session.execute(delete(History).where(History.target_id == f.id))
+    await session.execute(delete(Favorite).where(Favorite.target_id == f.id))
     await session.execute(delete(Collection))
     await session.execute(delete(Tag))
     await session.execute(delete(Setting))
@@ -134,6 +143,56 @@ async def test_collections_favorites_history_config(tmp_path):
                 assert (await c.post("/api/history", json={
                     "target_type": "file", "target_id": str(uuid.uuid4()),
                     "position": {},
+                })).status_code == 404
+        finally:
+            await _cleanup(session, lib, f)
+
+
+async def test_favorite_crud_note_and_mirror(tmp_path):
+    async with SessionLocal() as session:
+        lib, f = await _make(session, tmp_path)
+        try:
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+                # 未收藏时列表为空
+                assert (await c.get("/api/favorites")).json() == []
+
+                # 新建收藏 + 描述
+                r = await c.post("/api/favorites", json={
+                    "target_type": "file", "target_id": str(f.id), "note": "想读",
+                })
+                assert r.status_code == 201, r.text
+                assert r.json()["title"] == "a.txt"
+                assert r.json()["note"] == "想读"
+                assert r.json()["media_type"] == "novel"
+
+                # list 含 note
+                favs = (await c.get("/api/favorites")).json()
+                assert favs and favs[0]["target_id"] == str(f.id) and favs[0]["note"] == "想读"
+
+                # 重复收藏 → 409
+                assert (await c.post("/api/favorites", json={
+                    "target_type": "file", "target_id": str(f.id),
+                })).status_code == 409
+
+                # UTF-8 描述更新
+                r = await c.patch(f"/api/favorites/file/{f.id}", json={"note": "完结追更中"})
+                assert r.status_code == 200
+                assert r.json()["note"] == "完结追更中"
+
+                # 未收藏的编辑 → 404
+                assert (await c.patch("/api/favorites/file/00000000-0000-0000-0000-000000000000", json={"note": "x"})).status_code == 404
+
+                # 取消收藏 → 列表空 + file.favorite 镜像恢复 false
+                assert (await c.request("DELETE", "/api/favorites", params={
+                    "target_type": "file", "target_id": str(f.id),
+                })).status_code == 204
+                assert (await c.get("/api/favorites")).json() == []
+                fobj = (await c.get(f"/api/files/{f.id}")).json()
+                assert fobj["favorite"] is False
+
+                # 无效 target 收藏 → 404
+                assert (await c.post("/api/favorites", json={
+                    "target_type": "file", "target_id": str(uuid.uuid4()), "note": "x",
                 })).status_code == 404
         finally:
             await _cleanup(session, lib, f)

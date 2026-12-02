@@ -17,7 +17,8 @@ import { useCopyDetail } from '@/features/copies/queries'
 import type { CopyDraft } from '@/features/copies/types'
 import { useFile, useUpdateFile } from '@/features/library/queries'
 import { ConvertDialog } from '@/features/convert/ConvertDialog'
-import { useAddHistory } from '@/features/organization/queries'
+import { useAddHistory, useFavorites } from '@/features/organization/queries'
+import { FavoriteDialog } from '@/features/organization/FavoriteDialog'
 import { TagManageDialog } from '@/features/organization/TagManageDialog'
 import { AskPanel } from '@/features/ai/AskPanel'
 import { ImageViewer, useImageEdit, type ImageEditState } from '@/features/reader/ImageViewer'
@@ -43,6 +44,7 @@ export function ReaderPage() {
   const [intent, setIntent] = React.useState<CreateCopyIntent | null>(null)
   const [tagTarget, setTagTarget] = React.useState<{ target: TagTarget; title: string } | null>(null)
   const [convertTarget, setConvertTarget] = React.useState<FileItem | null>(null)
+  const [favTarget, setFavTarget] = React.useState<TagTarget | null>(null)
   const [askOpen, setAskOpen] = React.useState(false)
   const [askSelection, setAskSelection] = React.useState('')
 
@@ -93,6 +95,7 @@ export function ReaderPage() {
 
   // 图片编辑状态（受控，工具条在标题栏右侧）——仅对原件（非副本）启用。
   const imgEdit = useImageEdit(requestCreate, copyParams)
+  const { data: allFavs } = useFavorites()
 
   // 裁剪预览阶段支持 Ctrl+Z 撤销。
   React.useEffect(() => {
@@ -120,9 +123,9 @@ export function ReaderPage() {
     if (!file) return
     const items: ContextMenuItem[] = [
       {
-        label: file.favorite ? '取消收藏' : '收藏',
-        icon: file.favorite ? <BookmarkCheck className="size-4" /> : <Bookmark className="size-4" />,
-        onSelect: () => update.mutate({ id: file.id, data: { favorite: !file.favorite } }),
+        label: isFav ? '编辑收藏' : '收藏',
+        icon: isFav ? <BookmarkCheck className="size-4" /> : <Bookmark className="size-4" />,
+        onSelect: () => setFavTarget({ ...currFavTarget }),
       },
       {
         label: '写描述 / 剧情大纲',
@@ -191,6 +194,19 @@ export function ReaderPage() {
   if (isLoading) return <Hint>加载中…</Hint>
   if (!file) return <Hint>文件不存在或已被移出索引。</Hint>
 
+  // 当前目标（文件或副本）的已收藏记录：用于收藏框的编辑态与星标态。
+  const currFavTarget: TagTarget = {
+    target_type: activeCopyId ? 'copy' : 'file',
+    target_id: activeCopyId || file.id,
+  }
+  const favExisting =
+    favTarget && favTarget.target_id === currFavTarget.target_id && favTarget.target_type === currFavTarget.target_type
+      ? (allFavs ?? []).find(
+          (f) => f.target_type === currFavTarget.target_type && f.target_id === currFavTarget.target_id,
+        ) ?? null
+      : null
+  const isFav = favExisting !== null
+
   const sidebar = sidebarOpen && !narrow ? (
     <CopySidebar
       fileId={file.id}
@@ -206,10 +222,9 @@ export function ReaderPage() {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* 工具栏 */}
         <div className="flex shrink-0 items-center gap-2 border-b px-2 py-2 md:px-3">
-          <Button variant="ghost" size="icon" onClick={() => void navigate({
-            to: '/library/$libraryId', params: { libraryId: file.library_id },
-            search: defaultLibrarySearch,
-          })} aria-label="返回">
+          <Button variant="ghost" size="icon" onClick={() => void (search.from === 'organize'
+            ? navigate({ to: '/organize' })
+            : navigate({ to: '/library/$libraryId', params: { libraryId: file.library_id }, search: defaultLibrarySearch }))} aria-label="返回">
             <ArrowLeft className="size-4" />
           </Button>
           <div className="min-w-0 flex-1">
@@ -232,8 +247,8 @@ export function ReaderPage() {
               <Switch checked={simplify} onCheckedChange={(v) => setSearch({ simplify: v ? '1' : '0' })} aria-label="繁简转换" />
             </div>
           )}
-          <Button variant="ghost" size="icon" onClick={() => update.mutate({ id: file.id, data: { favorite: !file.favorite } })} aria-label="收藏">
-            {file.favorite ? <BookmarkCheck className="size-4 fill-amber-400 text-amber-400" /> : <Bookmark className="size-4" />}
+          <Button variant="ghost" size="icon" onClick={() => setFavTarget({ ...currFavTarget })} aria-label="收藏" title={isFav ? '编辑收藏' : '收藏'}>
+            {isFav ? <BookmarkCheck className="size-4 fill-amber-400 text-amber-400" /> : <Bookmark className="size-4" />}
           </Button>
           <Button variant="ghost" size="icon" onClick={() => setSidebarOpen((v) => !v)} aria-label="副本栏" title="副本栏">
             <Layers className="size-4" />
@@ -322,6 +337,20 @@ export function ReaderPage() {
           open={!!convertTarget}
           onClose={() => setConvertTarget(null)}
           file={convertTarget}
+        />
+      )}
+
+      {favTarget && (
+        <FavoriteDialog
+          open={!!favTarget}
+          onClose={() => setFavTarget(null)}
+          target={favTarget}
+          title={
+            favTarget.target_type === 'copy'
+              ? (activeCopy?.title ?? file.name)
+              : file.name
+          }
+          existing={favExisting}
         />
       )}
     </div>

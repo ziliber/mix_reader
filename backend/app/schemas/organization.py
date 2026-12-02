@@ -91,6 +91,18 @@ class FavoriteOut(BaseModel):
     target_id: uuid.UUID
     title: str
     media_type: str | None
+    note: str | None = None
+    created_at: datetime | None = None
+
+
+class FavoriteCreate(BaseModel):
+    target_type: str
+    target_id: uuid.UUID
+    note: str | None = None
+
+
+class FavoriteUpdate(BaseModel):
+    note: str | None = None
 
 
 class ConfigOut(BaseModel):

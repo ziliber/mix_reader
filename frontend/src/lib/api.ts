@@ -400,6 +400,8 @@ export interface Favorite {
   target_id: string
   title: string
   media_type: string | null
+  note: string | null
+  created_at: string | null
 }
 
 export interface HistoryItem {
@@ -413,6 +415,17 @@ export interface HistoryItem {
 
 export const orgApi = {
   favorites: () => apiFetch<Favorite[]>('/favorites'),
+  createFavorite: (data: TagTarget & { note?: string | null }) =>
+    apiFetch<Favorite>('/favorites', { method: 'POST', body: JSON.stringify(data) }),
+  updateFavorite: (target_type: TargetType, target_id: string, data: { note?: string | null }) =>
+    apiFetch<Favorite>(`/favorites/${target_type}/${target_id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  removeFavorite: (target_type: TargetType, target_id: string) =>
+    apiFetch<void>(`/favorites?target_type=${target_type}&target_id=${target_id}`, {
+      method: 'DELETE',
+    }),
   history: () => apiFetch<HistoryItem[]>('/history'),
   addHistory: (item: TagTarget & { position?: Record<string, unknown> }) =>
     apiFetch<HistoryItem>('/history', { method: 'POST', body: JSON.stringify(item) }),

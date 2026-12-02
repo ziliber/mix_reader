@@ -107,6 +107,43 @@ export function useFavorites() {
   return useQuery({ queryKey: ['favorites'], queryFn: orgApi.favorites })
 }
 
+export function useCreateFavorite() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: TagTarget & { note?: string | null }) => orgApi.createFavorite(data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['favorites'] })
+      qc.invalidateQueries({ queryKey: ['files'] })
+      qc.invalidateQueries({ queryKey: ['copies'] })
+    },
+  })
+}
+
+export function useUpdateFavorite() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ target, note }: { target: TagTarget; note?: string | null }) =>
+      orgApi.updateFavorite(target.target_type, target.target_id, { note }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['favorites'] })
+      qc.invalidateQueries({ queryKey: ['files'] })
+      qc.invalidateQueries({ queryKey: ['copies'] })
+    },
+  })
+}
+
+export function useRemoveFavorite() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (target: TagTarget) => orgApi.removeFavorite(target.target_type, target.target_id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['favorites'] })
+      qc.invalidateQueries({ queryKey: ['files'] })
+      qc.invalidateQueries({ queryKey: ['copies'] })
+    },
+  })
+}
+
 export function useHistory() {
   return useQuery({ queryKey: ['history'], queryFn: orgApi.history })
 }

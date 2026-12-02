@@ -77,6 +77,21 @@ class History(Base):
     visited_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class Favorite(TimestampMixin, Base):
+    """收藏：独立记录目标 + 描述(note)。
+    作为 file/copy 收藏的权威数据源；File.favorite/Copy.favorite 布尔为其镜像快照。"""
+
+    __tablename__ = "favorite"
+    __table_args__ = (
+        UniqueConstraint("target_type", "target_id", name="uq_favorite_target"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    target_type: Mapped[str] = mapped_column(String(10))
+    target_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
 class Setting(Base):
     """全局设置：key-value，value 为 JSON 文本。"""
 

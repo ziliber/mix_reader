@@ -1,13 +1,14 @@
 import uuid
 
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 from app.core.db import SessionLocal
 from app.main import app
 from app.models.copy import Copy
 from app.models.file import File
 from app.models.library import Library
+from app.models.organization import Favorite
 
 
 async def _make(session, tmp_path):
@@ -24,6 +25,13 @@ async def _make(session, tmp_path):
 
 
 async def _cleanup(session, lib, f):
+    copy_ids = (
+        await session.execute(
+            select(Copy.id).where((Copy.root_file_id == f.id) | (Copy.source_id == f.id))
+        )
+    ).scalars().all()
+    if copy_ids:
+        await session.execute(delete(Favorite).where(Favorite.target_type == "copy", Favorite.target_id.in_(copy_ids)))
     await session.execute(
         delete(Copy).where(
             (Copy.root_file_id == f.id) | (Copy.source_id == f.id)

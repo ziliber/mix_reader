@@ -2,14 +2,21 @@ import uuid
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import delete as sa_delete
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update as sa_update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_db
 from app.core.errors import ConflictError, NotFoundError
 from app.models.copy import Copy
 from app.models.file import File
-from app.models.organization import Collection, CollectionItem, History, Tag, Tagging
+from app.models.organization import (
+    Collection,
+    CollectionItem,
+    Favorite,
+    History,
+    Tag,
+    Tagging,
+)
 from app.repositories import org_repo
 from app.schemas.organization import (
     CollectionIn,
@@ -19,7 +26,9 @@ from app.schemas.organization import (
     CollectionUpdate,
     ConfigOut,
     ConfigUpdate,
+    FavoriteCreate,
     FavoriteOut,
+    FavoriteUpdate,
     HistoryIn,
     HistoryOut,
     TagIn,
@@ -229,20 +238,97 @@ async def remove_collection_item(
 
 
 # ---------- Favorites ----------
+def _target_model(target_type: str):
+    return File if target_type == "file" else Copy
+
+
+async def _sync_favorite_mirror(session: AsyncSession, target_type: str, target_id: uuid.UUID, value: bool) -> None:
+    """收藏状态落库时，同步 file/copy 的 favorite 布尔镜像（供列表筛选/星标图标使用）。"""
+    model = _target_model(target_type)
+    obj = await session.get(model, target_id)
+    if obj is not None and obj.favorite != value:
+        obj.favorite = value
+
+
+async def _favorite_out(session: AsyncSession, fav: Favorite) -> FavoriteOut:
+    titles = await org_repo.target_titles(session, [(fav.target_type, fav.target_id)])
+    title, media_type = titles.get((fav.target_type, fav.target_id), ("(已删除)", None))
+    return FavoriteOut(
+        target_type=fav.target_type,
+        target_id=fav.target_id,
+        title=title,
+        media_type=media_type,
+        note=fav.note,
+        created_at=fav.created_at,
+    )
+
+
 @router.get("/favorites", response_model=list[FavoriteOut])
 async def list_favorites(session: AsyncSession = Depends(get_db)):
-    files = (await session.execute(select(File).where(File.favorite.is_(True)))).scalars().all()
-    copies = (await session.execute(select(Copy).where(Copy.favorite.is_(True)))).scalars().all()
-    return [
-        *[
-            FavoriteOut(target_type="file", target_id=f.id, title=f.name, media_type=f.media_type)
-            for f in files
-        ],
-        *[
-            FavoriteOut(target_type="copy", target_id=c.id, title=c.title, media_type=c.kind)
-            for c in copies
-        ],
-    ]
+    rows = (
+        await session.execute(select(Favorite).order_by(Favorite.created_at.desc()))
+    ).scalars().all()
+    return [await _favorite_out(session, r) for r in rows]
+
+
+@router.post("/favorites", response_model=FavoriteOut, status_code=201)
+async def create_favorite(payload: FavoriteCreate, session: AsyncSession = Depends(get_db)):
+    await _validate_target(session, payload.target_type, payload.target_id)
+    existing = (
+        await session.execute(
+            select(Favorite).where(
+                Favorite.target_type == payload.target_type,
+                Favorite.target_id == payload.target_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        raise ConflictError("already favorited")
+    fav = Favorite(
+        target_type=payload.target_type,
+        target_id=payload.target_id,
+        note=payload.note,
+    )
+    session.add(fav)
+    await _sync_favorite_mirror(session, payload.target_type, payload.target_id, True)
+    await session.commit()
+    await session.refresh(fav)
+    return await _favorite_out(session, fav)
+
+
+@router.patch("/favorites/{target_type}/{target_id}", response_model=FavoriteOut)
+async def update_favorite(
+    target_type: str, target_id: uuid.UUID, payload: FavoriteUpdate, session: AsyncSession = Depends(get_db)
+):
+    # 用核心 UPDATE 语句（而非 ORM 对象更新），避免对迁移/存量记录触发 StaleDataError。
+    values: dict = {}
+    if "note" in payload.model_dump():
+        values["note"] = payload.note
+    result = await session.execute(
+        sa_update(Favorite)
+        .where(Favorite.target_type == target_type, Favorite.target_id == target_id)
+        .values(**values)
+    )
+    if result.rowcount == 0:
+        raise NotFoundError("favorite not found")
+    await session.commit()
+    fav = (
+        await session.execute(
+            select(Favorite).where(Favorite.target_type == target_type, Favorite.target_id == target_id)
+        )
+    ).scalar_one()
+    return await _favorite_out(session, fav)
+
+
+@router.delete("/favorites", status_code=204)
+async def remove_favorite(
+    target_type: str, target_id: uuid.UUID, session: AsyncSession = Depends(get_db)
+):
+    await session.execute(
+        sa_delete(Favorite).where(Favorite.target_type == target_type, Favorite.target_id == target_id)
+    )
+    await _sync_favorite_mirror(session, target_type, target_id, False)
+    await session.commit()
 
 
 # ---------- History ----------

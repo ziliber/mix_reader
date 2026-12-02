@@ -25,12 +25,14 @@ export const readerSearchSchema = z.object({
   muted: z.enum(['0', '1']).catch('1'),
   copyId: z.string().catch(''),
   edit: z.enum(['0', '1']).catch('0'),
+  // 来源页面：返回箭头据此决定回跳目标（目前支持来自收藏中心）。
+  from: z.enum(['organize', 'library', 'split']).catch('library'),
 })
 
 export type ReaderSearch = z.infer<typeof readerSearchSchema>
 
 export const defaultReaderSearch: ReaderSearch = {
-  p: 0, simplify: 'auto', rate: 1, muted: '1', copyId: '', edit: '0',
+  p: 0, simplify: 'auto', rate: 1, muted: '1', copyId: '', edit: '0', from: 'library',
 }
 
 // 索引 / RAG 页：搜索词 + 目标库。

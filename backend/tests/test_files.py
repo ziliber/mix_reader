@@ -6,7 +6,7 @@ from app.main import app
 from app.models.copy import Copy
 from app.models.file import File
 from app.models.library import Library
-from app.models.organization import Tag, Tagging
+from app.models.organization import Favorite, Tag, Tagging
 from app.services.scanner import scan_library
 
 
@@ -24,6 +24,7 @@ async def _cleanup(session, lib):
     ).scalars().all()
     if file_ids:
         await session.execute(delete(Copy).where(Copy.source_id.in_(file_ids)))
+        await session.execute(delete(Favorite).where(Favorite.target_id.in_(file_ids)))
     await session.execute(delete(File).where(File.library_id == lib.id))
     await session.execute(delete(Library).where(Library.id == lib.id))
     await session.commit()

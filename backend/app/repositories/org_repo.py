@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.copy import Copy
@@ -8,6 +8,7 @@ from app.models.file import File
 from app.models.organization import (
     Collection,
     CollectionItem,
+    Favorite,
     Setting,
     Tag,
     Tagging,
@@ -97,3 +98,27 @@ async def setting_set(session: AsyncSession, key: str, value: str) -> None:
     else:
         s.value = value
     await session.commit()
+
+
+# ---------- Favorite ----------
+async def favorite_get(session: AsyncSession, target_type: str, target_id: uuid.UUID) -> Favorite | None:
+    return (
+        await session.execute(
+            select(Favorite).where(
+                Favorite.target_type == target_type, Favorite.target_id == target_id
+            )
+        )
+    ).scalar_one_or_none()
+
+
+async def favorite_set_bool(session: AsyncSession, target_type: str, target_id: uuid.UUID, value: bool) -> None:
+    """favorite 布尔镜像变更时同步到独立收藏表：true=存在记录，false=删除记录。"""
+    existing = await favorite_get(session, target_type, target_id)
+    if value:
+        if existing is None:
+            session.add(Favorite(target_type=target_type, target_id=target_id, note=None))
+    else:
+        if existing is not None:
+            await session.execute(
+                delete(Favorite).where(Favorite.target_type == target_type, Favorite.target_id == target_id)
+            )

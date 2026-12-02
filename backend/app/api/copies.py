@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_db
 from app.core.errors import NotFoundError
 from app.models.copy import Copy
-from app.repositories import copy_repo
+from app.repositories import copy_repo, org_repo
 from app.schemas.copy import (
     ChainNode,
     CopyDetail,
@@ -134,10 +134,14 @@ async def update_copy(
 ):
     c = await _get(session, copy_id)
     data = payload.model_dump(exclude_unset=True)
+    fav_pending = data.pop("favorite", None)
     if "params" in data and data["params"] is not None:
         svc.validate_params(c.kind, data["params"])
     for key, value in data.items():
         setattr(c, key, value)
+    if fav_pending is not None:
+        c.favorite = fav_pending
+        await org_repo.favorite_set_bool(session, "copy", copy_id, fav_pending)
     await session.commit()
     await session.refresh(c)
     cc = await svc.child_count(session, copy_id)
@@ -165,5 +169,6 @@ async def delete_copy(copy_id: uuid.UUID, session: AsyncSession = Depends(get_db
             .where(Copy.id.in_([ch.id for ch in children]))
             .values(source_type=c.source_type, source_id=c.source_id)
         )
+    await org_repo.favorite_set_bool(session, "copy", copy_id, False)
     await session.delete(c)
     await session.commit()

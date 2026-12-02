@@ -12,7 +12,7 @@ from app.core.db import get_db
 from app.core.errors import BadRequestError, NotFoundError
 from app.models.copy import Copy
 from app.models.file import File
-from app.repositories import file_repo
+from app.repositories import file_repo, org_repo
 from app.schemas.file import DeleteResult, FileListOut, FileOut, FileUpdate, TextOut
 from app.services import content as content_svc
 from app.services.filesystem import get_filesystem
@@ -168,6 +168,8 @@ async def update_file(
     f, _ = await _get(session, file_id)
     lib = await _lib(session, f)
     data = payload.model_dump(exclude_unset=True)
+    # 收藏开关是独立收藏表(favorite)的布尔镜像：这里同步回权威表。
+    fav_pending = data.pop("favorite", None)
 
     if "path" in data and data["path"] is not None:
         new_rel = data["path"].strip("/")
@@ -190,6 +192,11 @@ async def update_file(
 
     for key, value in data.items():
         setattr(f, key, value)
+
+    if fav_pending is not None:
+        f.favorite = fav_pending
+        await org_repo.favorite_set_bool(session, "file", f.id, fav_pending)
+
     await session.commit()
     await session.refresh(f)
     cc = await file_repo.count_copies_pointing_to(session, f.id)
@@ -223,6 +230,8 @@ async def delete_file(
         .values(orphaned=True)
     )
     orphaned = result.rowcount or 0
+    # 文件删除后，其独立收藏记录一并清理（镜像 bool 已随记录删除）。
+    await org_repo.favorite_set_bool(session, "file", file_id, False)
     await session.execute(sa_delete(File).where(File.id == file_id))
     await session.commit()
     return DeleteResult(deleted=True, physical=physical, orphaned_copies=orphaned)
