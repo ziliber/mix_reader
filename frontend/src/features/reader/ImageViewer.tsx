@@ -66,31 +66,75 @@ export function ImageViewer({
     ? param<CropArea | undefined>(copyParams, 'crop', undefined)
     : undefined
   const cp = copyParams ?? {}
-  // 展示参数：正在编辑（非只读）时用实时 rotation/flip，便于预览实时反映任意角度旋转；
-  // 其余（只读副本/查看态）用副本参数或已应用预览值。
-  const rotation = !readonly && edit ? edit.rotation : (edit?.previewRotation ?? param<number>(cp, 'rotation', 0))
-  const flipH = !readonly && edit ? edit.flipH : (edit?.previewFlipH ?? param<boolean>(cp, 'flip_h', false))
-  const zoom = edit?.zoom ?? param<number>(cp, 'zoom', 1)
-  const area = (edit?.applied ? edit?.cropPercent : null) ?? inherited
   const editing = edit?.editing ?? false
   const stage = edit?.stage ?? 'select'
+  // 展示参数：编辑中（含副本的编辑态）用实时 rotation/flip；否则用副本参数或已应用预览值。
+  const rotation = (editing || !readonly) && edit
+    ? edit.rotation
+    : (edit?.previewRotation ?? param<number>(cp, 'rotation', 0))
+  const flipH = (editing || !readonly) && edit
+    ? edit.flipH
+    : (edit?.previewFlipH ?? param<boolean>(cp, 'flip_h', false))
+  const zoom = edit?.zoom ?? param<number>(cp, 'zoom', 1)
+  const area = (edit?.applied ? edit?.cropPercent : null) ?? inherited
+
+  // 非裁剪（查看）态下，放大后可用鼠标拖动平移图片。
+  const [pan, setPan] = React.useState({ x: 0, y: 0 })
+  const dragRef = React.useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null)
+  const imgElRef = React.useRef<HTMLImageElement>(null)
+  const clampPan = React.useCallback(
+    (t: { x: number; y: number }) => {
+      const wrap = displayRef.current
+      const img = imgElRef.current
+      if (!wrap || !img) return t
+      const ex = Math.max(0, (img.offsetWidth * zoom - wrap.clientWidth) / 2)
+      const ey = Math.max(0, (img.offsetHeight * zoom - wrap.clientHeight) / 2)
+      return { x: Math.min(ex, Math.max(-ex, t.x)), y: Math.min(ey, Math.max(-ey, t.y)) }
+    },
+    [zoom],
+  )
+  React.useEffect(() => {
+    if (editing) setPan({ x: 0, y: 0 })
+  }, [editing])
+  React.useEffect(() => {
+    const wrap = displayRef.current
+    if (!wrap) return
+    const onMove = (e: MouseEvent) => {
+      const d = dragRef.current
+      if (!d) return
+      setPan(clampPan({ x: d.ox + (e.clientX - d.sx), y: d.oy + (e.clientY - d.sy) }))
+    }
+    const onUp = () => {
+      dragRef.current = null
+      document.body.style.cursor = ''
+    }
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+    return () => {
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+    }
+  }, [clampPan])
 
   // 裁剪/预览变换：将「框内区域」平移居中并仅保留该区域，**不放大**——
 // 以与查看态相同的缩放比例显示，裁剪框外部分被溢出裁掉，避免应用裁剪后图片突"被放大"。
-const cropTransform: React.CSSProperties = area
-  ? {
-      transform: `translate(${50 - (area.x + area.width / 2)}%, ${50 - (area.y + area.height / 2)}%) scale(${zoom}) rotate(${rotation}deg) scaleX(${flipH ? -1 : 1})`,
-      transformOrigin: 'center',
+  const cropTransform: React.CSSProperties = area
+    ? {
+        transform: `translate(${50 - (area.x + area.width / 2)}%, ${50 - (area.y + area.height / 2)}%) scale(${zoom}) rotate(${rotation}deg) scaleX(${flipH ? -1 : 1})`,
+        transformOrigin: 'center',
     }
-  : {
-      transform: `rotate(${rotation}deg) scaleX(${flipH ? -1 : 1})`,
+    : {
+        transform: `rotate(${rotation}deg) scaleX(${flipH ? -1 : 1})`,
     }
 
-  // 查看态 / 只读副本 通用显示：有裁剪则用裁剪变换，否则用缩放+旋转。
+  // 查看态通用显示：有裁剪则用裁剪变换；否则放大后叠加拖动平移。
   const plainStyle: React.CSSProperties =
     area != null
       ? cropTransform
-      : { transform: `scale(${zoom}) rotate(${rotation}deg) scaleX(${flipH ? -1 : 1})` }
+      : {
+          transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom}) rotate(${rotation}deg) scaleX(${flipH ? -1 : 1})`,
+          transformOrigin: 'center',
+        }
 
   // 鼠标滚轮缩放：查看/预览阶段用原生非被动监听（确保 preventDefault 生效）。
   const displayRef = React.useRef<HTMLDivElement>(null)
@@ -111,8 +155,8 @@ const cropTransform: React.CSSProperties = area
   return (
     <div className="flex h-full flex-col bg-neutral-950 dark:bg-black">
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        {/* 编辑·框选阶段 */}
-        {!readonly && editing && stage === 'select' && edit ? (
+        {/* 编辑·框选阶段（原件与副本均可编辑） */}
+        {editing && stage === 'select' && edit ? (
           <FreeSelectCrop
             src={contentUrl(fileId)}
             zoom={edit.zoom}
@@ -120,12 +164,19 @@ const cropTransform: React.CSSProperties = area
             onCropComplete={(a) => edit.setCropPercent(a)}
           />
         ) : (
-          /* 编辑·预览阶段 / 查看态 / 只读副本 */
+          /* 编辑·预览阶段 / 查看态（原件或副本） */
           <div
             ref={displayRef}
-            className="flex h-full w-full items-center justify-center overflow-hidden"
+            className={`flex h-full w-full items-center justify-center overflow-hidden ${!editing && zoom > 1 ? 'cursor-grab' : ''}`}
+            onMouseDown={(e) => {
+              // 非裁剪阶段，放大后用鼠标按住拖动平移图片
+              if (e.button !== 0) return
+              dragRef.current = { sx: e.clientX, sy: e.clientY, ox: pan.x, oy: pan.y }
+              document.body.style.cursor = 'grabbing'
+            }}
           >
             <img
+              ref={imgElRef}
               src={contentUrl(fileId)}
               alt={name}
               draggable={false}
@@ -139,7 +190,7 @@ const cropTransform: React.CSSProperties = area
           </div>
         )}
         {/* 预览阶段提示 */}
-        {!readonly && editing && stage === 'preview' && (
+        {editing && stage === 'preview' && (
           <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded bg-black/60 px-3 py-1 text-xs text-white/90">
             {edit?.cropPercent
               ? `裁剪已应用：${Math.round(edit.cropPercent.width)}×${Math.round(edit.cropPercent.height)}% · Ctrl+Z 撤销`
@@ -147,9 +198,9 @@ const cropTransform: React.CSSProperties = area
           </div>
         )}
       </div>
-      {readonly && (
+      {readonly && !editing && (
         <div className="shrink-0 border-t border-white/10 px-3 py-1.5 text-center text-xs text-neutral-400">
-          图片编辑副本（只读渲染）· 裁剪 {Math.round(area?.width ?? 100)}% · 旋转 {Math.round(rotation)}°
+          图片编辑副本 · 裁剪 {Math.round(area?.width ?? 100)}% · 旋转 {Math.round(rotation)}°
         </div>
       )}
     </div>

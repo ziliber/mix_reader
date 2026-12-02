@@ -207,11 +207,14 @@ export function ReaderPage() {
           ? setSearch({ copyId: '' })
           : void requestPlainCopy(),
       },
-      ...(file.media_type === 'image' && !activeCopyId
+      ...(file.media_type === 'image'
         ? [{
             label: '编辑图片（裁剪 / 缩放）',
             icon: <Scissors className="size-4" />,
-            onSelect: () => imgEdit.setEditing(true),
+            // 原件与副本均可编辑裁剪；副本编辑后「创建副本」会基于当前副本再建新副本。
+            onSelect: () => {
+              imgEdit.setEditing(true)
+            },
           } as ContextMenuItem]
         : []),
       ...(['video', 'image', 'text'].includes(file.media_type)
@@ -302,7 +305,7 @@ export function ReaderPage() {
               <Sparkles className="size-4" />
             </Button>
           )}
-          {file.media_type === 'image' && !activeCopyId && (
+          {file.media_type === 'image' && (
             <ImageToolbar edit={imgEdit} openMenu={open} />
           )}
         </div>
