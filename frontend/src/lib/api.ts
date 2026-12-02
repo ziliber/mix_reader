@@ -469,7 +469,7 @@ export interface AIConfigItem {
 }
 
 export interface AIConfigIn {
-  name: string
+  name?: string
   base_url: string
   api_key?: string
   model: string
@@ -523,6 +523,9 @@ export const aiApi = {
   updateConfig: (id: string, data: Partial<AIConfigIn & { api_key?: string }>) =>
     apiFetch<AIConfigItem>(`/ai/configs/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   removeConfig: (id: string) => apiFetch<void>(`/ai/configs/${id}`, { method: 'DELETE' }),
+  // 一键获取模型列表（OpenAI 兼容 /models）
+  models: (data: { base_url: string; api_key?: string }) =>
+    apiFetch<{ models: string[] }>('/ai/models', { method: 'POST', body: JSON.stringify(data) }),
   // 提示词
   prompts: () => apiFetch<PromptTemplateItem[]>('/ai/prompts'),
   updatePrompt: (key: string, data: { content?: string; description?: string }) =>

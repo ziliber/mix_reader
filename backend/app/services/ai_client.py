@@ -59,6 +59,18 @@ def build_client(ai: AIConfig) -> AsyncOpenAI:
     return AsyncOpenAI(**kwargs)
 
 
+def build_client_from_conn(*, base_url: str, api_key: str | None) -> AsyncOpenAI:
+    """按临时连接参数（未落库）构建客户端，用于『获取模型列表』探测。"""
+    if not base_url:
+        raise BadRequestError("Base URL 未配置")
+    return AsyncOpenAI(
+        base_url=base_url,
+        api_key=api_key or "EMPTY",
+        timeout=20.0,
+        max_retries=1,
+    )
+
+
 def format_prompt(template: str, **kwargs: object) -> str:
     """把 {placeholder} 填充为实际文本，缺失占位符保留为空字符串。"""
     try:

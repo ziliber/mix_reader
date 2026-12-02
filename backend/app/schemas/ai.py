@@ -9,7 +9,7 @@ AI_PURPOSES = {"chat", "embedding"}
 
 
 class AIConfigIn(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
+    name: str | None = Field(default=None, max_length=100)
     base_url: str = Field(min_length=1, max_length=500)
     api_key: str | None = Field(default=None, max_length=500)
     model: str = Field(min_length=1, max_length=200)

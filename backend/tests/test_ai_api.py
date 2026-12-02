@@ -153,3 +153,51 @@ async def test_index_config_and_build(tmp_path):
                 assert r.json()["concurrency"] == 2
         finally:
             await _cleanup(session, lib)
+
+# ---------- M6 增强：模型配置 name 可选 + 获取模型列表 ----------
+
+class TestModelsEndpoint:
+    def test_create_config_without_name_gets_default(self):
+        """AIConfigIn.name 可选；创建时自动按 purpose 生成默认名。"""
+        from httpx import ASGITransport, AsyncClient
+
+        from app.main import app
+
+        async def go():
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+                r = await c.post(
+                    "/api/ai/configs",
+                    json={
+                        "base_url": "http://test/v1",
+                        "model": "m",
+                        "purpose": "chat",
+                    },
+                )
+                assert r.status_code == 201
+                body = r.json()
+                assert body["name"]  # 自动生成非空
+                assert body["purpose"] == "chat"
+                # 清理
+                await c.delete(f"/api/ai/configs/{body['id']}")
+
+        import asyncio
+        asyncio.run(go())
+
+    def test_models_endpoint_invalid_url_400(self):
+        from httpx import ASGITransport, AsyncClient
+
+        from app.main import app
+
+        async def go():
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
+                # 空 base_url → 422 校验
+                r = await c.post("/api/ai/models", json={"base_url": ""})
+                assert r.status_code == 422
+                # 不可达地址 → 400（连接失败，非 500）
+                r2 = await c.post(
+                    "/api/ai/models", json={"base_url": "http://127.0.0.1:1/v1", "api_key": "x"}
+                )
+                assert r2.status_code == 400
+
+        import asyncio
+        asyncio.run(go())

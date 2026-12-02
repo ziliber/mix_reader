@@ -67,8 +67,11 @@ async def list_ai_configs(session: AsyncSession = Depends(get_db)):
 
 @router.post("/ai/configs", response_model=AIConfigOut, status_code=201)
 async def create_ai_config(payload: AIConfigIn, session: AsyncSession = Depends(get_db)):
+    purpose_label = {"chat": "对话模型", "embedding": "向量模型"}.get(
+        payload.purpose, payload.purpose
+    )
     ai = AIConfig(
-        name=payload.name,
+        name=payload.name or purpose_label,
         base_url=payload.base_url,
         api_key_ref=payload.api_key,
         model=payload.model,
@@ -79,6 +82,31 @@ async def create_ai_config(payload: AIConfigIn, session: AsyncSession = Depends(
     await session.commit()
     await session.refresh(ai)
     return await _out(ai)
+
+
+class ModelsRequest(BaseModel):
+    """通过 OpenAI 兼容 /models 端点拉取可用模型列表。"""
+
+    base_url: str = Field(min_length=1, max_length=500)
+    api_key: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/ai/models", response_model=dict)
+async def list_models(payload: ModelsRequest, session: AsyncSession = Depends(get_db)):
+    """一键获取模型列表（拨号到 base_url/models）。"""
+    from app.services import ai_client
+
+    client = ai_client.build_client_from_conn(
+        base_url=payload.base_url, api_key=payload.api_key
+    )
+    try:
+        resp = await client.models.list()
+    except Exception as exc:  # noqa: BLE001 - 网络/凭据错误统一转 400 提示
+        raise BadRequestError(f"获取模型列表失败：{exc}") from exc
+    finally:
+        await client.close()
+    ids = sorted({str(m.id) for m in (getattr(resp, "data", None) or [])})
+    return {"models": ids}
 
 
 @router.patch("/ai/configs/{cfg_id}", response_model=AIConfigOut)

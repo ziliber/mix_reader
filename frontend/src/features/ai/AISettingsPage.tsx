@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Plus, Pencil, Trash2, KeyRound } from 'lucide-react'
+import { KeyRound, Loader2, Pencil, RefreshCw } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -9,11 +9,10 @@ import {
   useAIConfigs,
   useCreateAIConfig,
   usePrompts,
-  useRemoveAIConfig,
   useUpdateAIConfig,
   useUpdatePrompt,
 } from '@/features/ai/queries'
-import type { AIConfigItem, PromptTemplateItem } from '@/lib/api'
+import { aiApi, type AIConfigItem, type PromptTemplateItem } from '@/lib/api'
 
 function ConfigForm({
   initial,
@@ -27,39 +26,47 @@ function ConfigForm({
   const create = useCreateAIConfig()
   const update = useUpdateAIConfig()
   const [f, setF] = React.useState({
-    name: initial?.name ?? '',
     base_url: initial?.base_url ?? '',
     api_key: '',
     model: initial?.model ?? '',
     purpose: ((lockedPurpose ?? initial?.purpose) ?? 'chat') as 'chat' | 'embedding',
     temperature: initial?.params?.temperature != null ? String(initial.params.temperature) : '0.5',
   })
+  const [modelList, setModelList] = React.useState<string[] | null>(null)
+  const [fetching, setFetching] = React.useState(false)
+  const [fetchErr, setFetchErr] = React.useState('')
   const saving = create.isPending || update.isPending
 
   const submit = () => {
     const params: Record<string, unknown> = { temperature: Number(f.temperature) }
+    const data = { base_url: f.base_url, model: f.model, purpose: f.purpose, params, ...(f.api_key ? { api_key: f.api_key } : {}) }
     if (initial) {
-      void update.mutate(
-        { id: initial.id, data: { name: f.name, base_url: f.base_url, model: f.model, purpose: f.purpose, params, ...(f.api_key ? { api_key: f.api_key } : {}) } },
-        { onSettled: onDone },
-      )
+      void update.mutate({ id: initial.id, data }, { onSettled: onDone })
     } else {
-      void create.mutate(
-        { name: f.name, base_url: f.base_url, model: f.model, purpose: f.purpose, params, ...(f.api_key ? { api_key: f.api_key } : {}) },
-        { onSettled: onDone },
-      )
+      void create.mutate(data, { onSettled: onDone })
+    }
+  }
+
+  const fetchModels = async () => {
+    if (!f.base_url.trim()) return
+    setFetching(true)
+    setFetchErr('')
+    setModelList(null)
+    try {
+      const res = await aiApi.models({ base_url: f.base_url, api_key: f.api_key || undefined })
+      setModelList(res.models ?? [])
+    } catch (e) {
+      setFetchErr(e instanceof Error ? e.message : '获取模型列表失败')
+    } finally {
+      setFetching(false)
     }
   }
 
   return (
     <div className="space-y-3">
       <label className="block text-sm">
-        配置名称
-        <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="如：本地OpenAI" />
-      </label>
-      <label className="block text-sm">
         Base URL（OpenAI 兼容）
-        <Input value={f.base_url} onChange={(e) => setF({ ...f, base_url: e.target.value })} placeholder="https://api.openai.com/v1" />
+        <Input value={f.base_url} onChange={(e) => { setF({ ...f, base_url: e.target.value }); setModelList(null) }} placeholder="https://api.openai.com/v1" />
       </label>
       <label className="block text-sm">
         API Key{initial?.has_api_key ? '（已保存，留空则不变）' : ''}
@@ -68,41 +75,68 @@ function ConfigForm({
           {initial?.has_api_key && <KeyRound className="absolute right-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />}
         </div>
       </label>
-      <div className="grid grid-cols-2 gap-3">
+
+      <label className="block text-sm">
+        模型
+        <Input value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} placeholder={f.purpose === 'embedding' ? 'text-embedding-3-small' : 'gpt-4o-mini'} />
+      </label>
+
+      {lockedPurpose ? (
+        <div className="text-xs text-muted-foreground">
+          用途：{lockedPurpose === 'chat' ? '对话（chat）' : '向量嵌入（embedding）'}
+        </div>
+      ) : (
         <label className="block text-sm">
-          模型
-          <Input value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} placeholder={f.purpose === 'embedding' ? 'text-embedding-3-small' : 'gpt-4o-mini'} />
+          用途
+          <select
+            value={f.purpose}
+            onChange={(e) => setF({ ...f, purpose: e.target.value as 'chat' | 'embedding' })}
+            className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+          >
+            <option value="chat">对话（chat）</option>
+            <option value="embedding">向量嵌入（embedding）</option>
+          </select>
         </label>
-        {lockedPurpose ? (
-          <label className="block text-sm">
-            用途
-            <div className="flex h-9 items-center rounded-md border border-input bg-muted/40 px-2 text-sm text-muted-foreground">
-              {lockedPurpose === 'chat' ? '对话（chat）' : '向量嵌入（embedding）'}
-            </div>
-          </label>
-        ) : (
-          <label className="block text-sm">
-            用途
-            <select
-              value={f.purpose}
-              onChange={(e) => setF({ ...f, purpose: e.target.value as 'chat' | 'embedding' })}
-              className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-            >
-              <option value="chat">对话（chat）</option>
-              <option value="embedding">向量嵌入（embedding）</option>
-            </select>
-          </label>
-        )}
-      </div>
+      )}
+
       {f.purpose === 'chat' && (
         <label className="block text-sm">
           Temperature
           <Input type="number" step="0.1" min={0} max={2} value={f.temperature} onChange={(e) => setF({ ...f, temperature: e.target.value })} />
         </label>
       )}
+
+      <div>
+        <Button type="button" variant="outline" size="sm" onClick={fetchModels} disabled={fetching || !f.base_url.trim()}>
+          {fetching ? <><Loader2 className="size-3.5 animate-spin" /> 获取中…</> : <><RefreshCw className="size-3.5" /> 获取模型列表</>}
+        </Button>
+        {fetchErr && <p className="mt-1 text-xs text-destructive">{fetchErr}</p>}
+        {modelList && (
+          <div className="mt-2 max-h-40 overflow-y-auto rounded-md border">
+            {modelList.length === 0 ? (
+              <p className="p-2 text-xs text-muted-foreground">未返回任何模型</p>
+            ) : (
+              <ul>
+                {modelList.map((m) => (
+                  <li key={m}>
+                    <button
+                      type="button"
+                      className="flex w-full px-2 py-1 text-left text-xs hover:bg-accent"
+                      onClick={() => setF({ ...f, model: m })}
+                    >
+                      {m}{m === f.model ? ' ✓' : ''}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onDone}>取消</Button>
-        <Button onClick={submit} disabled={saving || !f.name || !f.base_url || !f.model}>
+        <Button onClick={submit} disabled={saving || !f.base_url || !f.model}>
           保存
         </Button>
       </div>
@@ -144,60 +178,45 @@ function PromptEditor({ p, onClose }: { p: PromptTemplateItem; onClose: () => vo
   )
 }
 
-/** 单个用途的模型列表（对话 或 向量嵌入）。 */
-function ModelListCard({
+/** 单个用途的模型配置（单例：只配置一个，无名称、无列表、无删除）。 */
+function ModelConfigCard({
   title,
   subtitle,
   purpose,
-  items,
-  emptyText,
-  onAdd,
+  current,
   onEdit,
-  onDelete,
 }: {
   title: string
   subtitle: string
   purpose: 'chat' | 'embedding'
-  items: AIConfigItem[]
-  emptyText: string
-  onAdd: () => void
-  onEdit: (c: AIConfigItem) => void
-  onDelete: (c: AIConfigItem) => void
+  current?: AIConfigItem
+  onEdit: () => void
 }) {
+  const purposeLabel = purpose === 'chat' ? '对话' : '向量'
   return (
     <Card className="p-4">
-      <div className="mb-1 flex items-center justify-between">
+      <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-semibold">{title}</h2>
           <p className="text-xs text-muted-foreground">{subtitle}</p>
         </div>
-        <Button size="sm" onClick={onAdd}>
-          <Plus className="size-3" /> 新增{purpose === 'chat' ? '对话' : '向量'}模型
+        <Button size="sm" onClick={onEdit}>
+          {current ? '修改模型' : `设置${purposeLabel}模型`}
         </Button>
       </div>
       <div className="mt-3">
-        {items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{emptyText}</p>
-        ) : (
-          <div className="space-y-2">
-            {items.map((c) => (
-              <div key={c.id} className="flex items-center gap-2 rounded-md border px-3 py-2">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">
-                    {c.name}
-                    {c.has_api_key && <KeyRound className="ml-1 inline size-3 text-muted-foreground" />}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">{c.model} · {c.base_url}</p>
-                </div>
-                <button className="rounded p-1 text-muted-foreground hover:text-foreground" onClick={() => onEdit(c)} aria-label="编辑">
-                  <Pencil className="size-4" />
-                </button>
-                <button className="rounded p-1 text-muted-foreground hover:text-danger" onClick={() => onDelete(c)} aria-label="删除">
-                  <Trash2 className="size-4" />
-                </button>
-              </div>
-            ))}
+        {current ? (
+          <div className="space-y-1 rounded-md border px-3 py-2 text-sm">
+            <p className="flex items-center gap-2">
+              <span className="font-medium">{current.model}</span>
+              {current.has_api_key && <KeyRound className="inline size-3 text-muted-foreground" />}
+            </p>
+            <p className="truncate text-xs text-muted-foreground">{current.base_url}</p>
           </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            尚未设置{purposeLabel}模型。点击右上角开始配置。
+          </p>
         )}
       </div>
     </Card>
@@ -207,17 +226,17 @@ function ModelListCard({
 export function AISettingsPage() {
   const { data: configs } = useAIConfigs()
   const { data: prompts } = usePrompts()
-  const remove = useRemoveAIConfig()
   const [editing, setEditing] = React.useState<AIConfigItem | 'new' | null>(null)
   const [editingPurpose, setEditingPurpose] = React.useState<'chat' | 'embedding'>('chat')
   const [editingPrompt, setEditingPrompt] = React.useState<PromptTemplateItem | null>(null)
 
-  const chatModels = (configs ?? []).filter((c) => c.purpose === 'chat')
-  const embedModels = (configs ?? []).filter((c) => c.purpose === 'embedding')
+  const chatModel = (configs ?? []).find((c) => c.purpose === 'chat')
+  const embedModel = (configs ?? []).find((c) => c.purpose === 'embedding')
 
-  const startAdd = (purpose: 'chat' | 'embedding') => {
+  const startEdit = (purpose: 'chat' | 'embedding') => {
+    const existing = (configs ?? []).find((c) => c.purpose === purpose)
     setEditingPurpose(purpose)
-    setEditing('new')
+    setEditing(existing ?? 'new')
   }
 
   return (
@@ -225,34 +244,24 @@ export function AISettingsPage() {
       <div className="mx-auto max-w-3xl space-y-5">
         <div>
           <h1 className="text-xl font-bold">AI / 索引配置</h1>
-          <p className="mt-1 text-sm text-muted-foreground">对话模型与向量嵌入模型分开配置；索引使用向量模型生成嵌入。</p>
+          <p className="mt-1 text-sm text-muted-foreground">对话模型与向量嵌入模型各配置一个；点「获取模型列表」可自动填充可用模型。</p>
         </div>
 
-        <div className="space-y-5">
-          {/* 对话模型 */}
-          <ModelListCard
-            title="对话模型"
-            subtitle="用于向模型提问、全文增强与生成"
-            purpose="chat"
-            items={chatModels}
-            emptyText="尚未配置对话模型。新增后将用于提问与增强。" 
-            onAdd={() => startAdd('chat')}
-            onEdit={(c) => { setEditingPurpose('chat'); setEditing(c) }}
-            onDelete={(c) => window.confirm(`删除对话模型「${c.name}」？`) && remove.mutate(c.id)}
-          />
+        <ModelConfigCard
+          title="对话模型"
+          subtitle="用于向模型提问、全文增强与生成"
+          purpose="chat"
+          current={chatModel}
+          onEdit={() => startEdit('chat')}
+        />
 
-          {/* 向量嵌入模型 */}
-          <ModelListCard
-            title="向量嵌入模型"
-            subtitle="用于阅读库向量索引（RAG）"
-            purpose="embedding"
-            items={embedModels}
-            emptyText="尚未配置向量嵌入模型。索引构建前需要先配置。" 
-            onAdd={() => startAdd('embedding')}
-            onEdit={(c) => { setEditingPurpose('embedding'); setEditing(c) }}
-            onDelete={(c) => window.confirm(`删除向量模型「${c.name}」？`) && remove.mutate(c.id)}
-          />
-        </div>
+        <ModelConfigCard
+          title="向量嵌入模型"
+          subtitle="用于阅读库向量索引（RAG）"
+          purpose="embedding"
+          current={embedModel}
+          onEdit={() => startEdit('embedding')}
+        />
 
         {/* 提示词 */}
         <Card className="p-4">
@@ -275,10 +284,10 @@ export function AISettingsPage() {
 
       {/* Config Dialog */}
       {editing && (
-        <Dialog open onClose={() => setEditing(null)} title={editing === 'new' ? `新增${editingPurpose === 'chat' ? '对话' : '向量'}模型` : `编辑 ${editing.name}`}>
+        <Dialog open onClose={() => setEditing(null)} title={editing === 'new' ? `设置${editingPurpose === 'chat' ? '对话' : '向量'}模型` : `修改${editingPurpose === 'chat' ? '对话' : '向量'}模型`}>
           <ConfigForm
             initial={editing === 'new' ? null : editing}
-            lockedPurpose={editing === 'new' ? editingPurpose : undefined}
+            lockedPurpose={editingPurpose}
             onDone={() => setEditing(null)}
           />
         </Dialog>
