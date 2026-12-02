@@ -152,7 +152,7 @@ export interface FileItem {
   library_id: string
   path: string
   name: string
-  media_type: 'novel' | 'image' | 'animation' | 'video' | 'other'
+  media_type: 'text' | 'image' | 'animation' | 'video' | 'other'
   mime_type: string | null
   size: number
   mtime: string | null
@@ -194,7 +194,7 @@ export interface FileUpdate {
   simplify?: boolean
 }
 
-export interface NovelText {
+export interface TextContent {
   file_id: string
   encoding: string
   offset: number
@@ -217,7 +217,7 @@ export const filesApi = {
   list: (q: FileQuery) => apiFetch<FileList>(`/files${queryString(q)}`),
   get: (id: string) => apiFetch<FileItem>(`/files/${id}`),
   text: (id: string, params: { simplify?: boolean; offset?: number; limit?: number } = {}) =>
-    apiFetch<NovelText>(`/files/${id}/text${queryString(params)}`),
+    apiFetch<TextContent>(`/files/${id}/text${queryString(params)}`),
   update: (id: string, data: FileUpdate) =>
     apiFetch<FileItem>(`/files/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   remove: (id: string, physical = false) =>
@@ -229,7 +229,7 @@ export const filesApi = {
 
 // ---------- Copies ----------
 export type CopyKind =
-  | 'novel_excerpt' | 'novel_format' | 'image_edit' | 'video_edit' | 'format_convert'
+  | 'text_excerpt' | 'text_format' | 'image_edit' | 'video_edit' | 'format_convert'
 
 export interface RootFileInfo {
   id: string
@@ -597,9 +597,9 @@ export const aiApi = {
     apiFetch<SearchResult>(
       `/index/search?library_id=${libraryId}&q=${encodeURIComponent(q)}&top_k=${topK}`,
     ),
-  // 小说提问
+  // 文本提问
   ask: (fileId: string, data: { question: string; selection?: string; chat_config_id?: string }) =>
-    apiFetch<{ answer: string }>(`/novels/${fileId}/ask`, {
+    apiFetch<{ answer: string }>(`/texts/${fileId}/ask`, {
       method: 'POST',
       body: JSON.stringify(data),
     }),
@@ -624,7 +624,7 @@ export interface FfmpegStatus {
 export interface ConvertPreset {
   id: string
   label: string
-  media: 'video' | 'image' | 'novel'
+  media: 'video' | 'image' | 'text'
   description: string
   ext: string
 }

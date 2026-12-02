@@ -132,7 +132,7 @@ export function useFile(id: string) {
   })
 }
 
-export function useNovelText(
+export function useTextContent(
   id: string,
   params: { simplify?: boolean; offset?: number; limit?: number },
 ) {

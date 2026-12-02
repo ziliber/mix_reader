@@ -132,7 +132,7 @@ export function HomePage() {
         <form onSubmit={submit} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5 text-sm">
             名称
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="我的小说库" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="我的文本库" />
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
             根目录（本地绝对路径或 fsspec URI）

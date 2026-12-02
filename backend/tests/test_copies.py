@@ -17,7 +17,7 @@ async def _make(session, tmp_path):
     session.add(lib)
     await session.commit()
     await session.refresh(lib)
-    f = File(library_id=lib.id, path="book.txt", name="book.txt", media_type="novel", size=20)
+    f = File(library_id=lib.id, path="book.txt", name="book.txt", media_type="text", size=20)
     session.add(f)
     await session.commit()
     await session.refresh(f)
@@ -52,7 +52,7 @@ async def test_copy_chain_merge_and_render(tmp_path):
                 # 基于原件建选段副本
                 r = await c.post("/api/copies", json={
                     "source_type": "file", "source_id": str(f.id),
-                    "kind": "novel_excerpt", "title": "精彩片段",
+                    "kind": "text_excerpt", "title": "精彩片段",
                     "params": {
                         "text": "第一章 内容",
                         "start_offset": 0, "end_offset": 6,
@@ -71,7 +71,7 @@ async def test_copy_chain_merge_and_render(tmp_path):
                 # 基于副本再建副本：只给差异参数，深合并后父参数保留、子覆盖
                 r = await c.post("/api/copies", json={
                     "source_type": "copy", "source_id": c1_id,
-                    "kind": "novel_excerpt", "title": "再选一次",
+                    "kind": "text_excerpt", "title": "再选一次",
                     "params": {"text": "第二章 内容", "highlight": {"color": "green"}},
                 })
                 assert r.status_code == 201, r.text
@@ -129,7 +129,7 @@ async def test_copy_validation_and_cycle(tmp_path):
                 # 参数缺失 → 400
                 r = await c.post("/api/copies", json={
                     "source_type": "file", "source_id": str(f.id),
-                    "kind": "novel_excerpt", "title": "空",
+                    "kind": "text_excerpt", "title": "空",
                     "params": {},
                 })
                 assert r.status_code == 400
@@ -138,7 +138,7 @@ async def test_copy_validation_and_cycle(tmp_path):
                 # 来源不存在 → 404
                 r = await c.post("/api/copies", json={
                     "source_type": "file", "source_id": str(uuid.uuid4()),
-                    "kind": "novel_excerpt", "title": "空",
+                    "kind": "text_excerpt", "title": "空",
                     "params": {"text": "x"},
                 })
                 assert r.status_code == 404
@@ -152,12 +152,12 @@ async def test_copy_validation_and_cycle(tmp_path):
 
                 # 人工构造环（脏数据）：A→B→A，render 应报 400 而非死循环
                 a = Copy(source_type="file", source_id=f.id, root_file_id=f.id,
-                         kind="novel_excerpt", title="A", params={"text": "a"})
+                         kind="text_excerpt", title="A", params={"text": "a"})
                 session.add(a)
                 await session.commit()
                 await session.refresh(a)
                 b = Copy(source_type="copy", source_id=a.id, root_file_id=f.id,
-                         kind="novel_excerpt", title="B", params={"text": "b"})
+                         kind="text_excerpt", title="B", params={"text": "b"})
                 session.add(b)
                 await session.commit()
                 await session.refresh(b)

@@ -247,12 +247,12 @@ async def search(
     )
 
 
-# ---------- 小说提问 ----------
-@router.post("/novels/{file_id}/ask", response_model=AskResult)
-async def ask_novel(
+# ---------- 文本提问 ----------
+@router.post("/texts/{file_id}/ask", response_model=AskResult)
+async def ask_text(
     file_id: uuid.UUID, payload: AskRequest, session: AsyncSession = Depends(get_db)
 ):
-    answer = await rag.ask_novel(
+    answer = await rag.ask_text(
         session, file_id, payload.question, selection=payload.selection,
         chat_config_id=payload.chat_config_id,
     )

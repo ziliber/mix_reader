@@ -1,6 +1,6 @@
 """按扩展名归类媒体类型。"""
 
-NOVEL_EXTS = {"txt", "md", "docx"}
+TEXT_EXTS = {"txt", "md", "docx"}
 IMAGE_EXTS = {
     "jpg", "jpeg", "png", "webp", "bmp", "tif", "tiff", "svg", "ico",
     "heic", "heif", "avif",
@@ -11,7 +11,7 @@ VIDEO_EXTS = {
     "mpg", "mpeg", "ts", "m2ts", "3gp", "rmvb", "rm",
 }
 
-SUPPORTED_EXTS = NOVEL_EXTS | IMAGE_EXTS | ANIMATION_EXTS | VIDEO_EXTS
+SUPPORTED_EXTS = TEXT_EXTS | IMAGE_EXTS | ANIMATION_EXTS | VIDEO_EXTS
 
 
 def ext_of(path: str) -> str:
@@ -20,8 +20,8 @@ def ext_of(path: str) -> str:
 
 def media_type_for(path: str) -> str:
     ext = ext_of(path)
-    if ext in NOVEL_EXTS:
-        return "novel"
+    if ext in TEXT_EXTS:
+        return "text"
     if ext in IMAGE_EXTS:
         return "image"
     if ext in ANIMATION_EXTS:

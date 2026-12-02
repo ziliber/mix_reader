@@ -74,6 +74,6 @@ export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
 
 export const TASK_TYPE_LABELS: Record<string, string> = {
   scan_library: '同步阅读库',
-  index_novels: '建立小说索引',
+  index_texts: '建立文本索引',
   convert_format: '格式转换',
 }

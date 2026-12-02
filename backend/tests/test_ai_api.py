@@ -91,7 +91,7 @@ async def test_prompt_crud(tmp_path):
                 r = await c.get("/api/ai/prompts")
                 # 启动 seed 了 4 个默认提示词
                 keys = [p["key"] for p in r.json()]
-                assert "tag_file" in keys and "ask_novel" in keys
+                assert "tag_file" in keys and "ask_text" in keys
 
                 r = await c.patch("/api/ai/prompts/tag_file", json={"content": "新提示词{title}"})
                 assert r.status_code == 200

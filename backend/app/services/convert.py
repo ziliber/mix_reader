@@ -1,4 +1,4 @@
-"""格式转换：视频/图片走 ffmpeg，小说走纯文本处理；产物落原目录并关联副本。
+"""格式转换：视频/图片走 ffmpeg，文本走纯文本处理；产物落原目录并关联副本。
 
 产物策略（Q1）：
 - 写入原文件所在目录，文件名在原文件名后追加标识（如 movie.mp4 -> movie.h265.mp4）；
@@ -70,9 +70,9 @@ def _rel_to_absolute(lib: Library, rel: str) -> str:
     return _fs_join(lib, rel)
 
 
-# ---------------- 小说转换（无 ffmpeg） ----------------
+# ---------------- 文本转换（无 ffmpeg） ----------------
 
-async def _convert_novel(
+async def _convert_text(
     session: AsyncSession,
     lib: Library,
     f: File,
@@ -81,13 +81,13 @@ async def _convert_novel(
     progress_cb=None,
 ) -> ConvertResult:
     text = await asyncio.to_thread(
-        _load_novel, lib, f
+        _load_text, lib, f
     )
     target_ext = plan["target_ext"]
     try:
         out_text = _text_to_md(text) if target_ext == "md" else _text_to_txt(text)
     except Exception as exc:  # noqa: BLE001
-        raise BadRequestError(f"小说转换失败: {exc}") from exc
+        raise BadRequestError(f"文本转换失败: {exc}") from exc
 
     fs = filesystem.get_filesystem(lib)
     abs_out = _fs_join(lib, out_rel)
@@ -103,7 +103,7 @@ async def _convert_novel(
     )
 
 
-def _load_novel(lib: Library, f: File) -> str:
+def _load_text(lib: Library, f: File) -> str:
     raw = content.read_all_bytes(lib, f)
     if ext_of(f.name) == "docx":
         from app.services.content import extract_docx_text
@@ -265,7 +265,7 @@ async def convert_file(
         raise NotFoundError("Library not found")
 
     media = media_type_for(f.name)
-    if media not in ("video", "image", "novel"):
+    if media not in ("video", "image", "text"):
         raise BadRequestError(
             f"不支持转换 {media} 类型文件", {"media": media}
         )
@@ -287,7 +287,7 @@ async def convert_file(
     if plan["via_ffmpeg"]:
         result = await _convert_media(lib, f, plan, out_rel, progress_cb)
     else:
-        result = await _convert_novel(session, lib, f, plan, out_rel, progress_cb)
+        result = await _convert_text(session, lib, f, plan, out_rel, progress_cb)
 
     # 创建 format_convert 副本并关联 artifact_path
     copy = Copy(

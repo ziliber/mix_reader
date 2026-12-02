@@ -35,14 +35,14 @@ def deep_merge(base: dict, overlay: dict) -> dict:
 
 def validate_params(kind: str, params: dict) -> None:
     """M3 覆盖的三类参数做结构校验；产物类（M7）仅做最小校验。"""
-    if kind == "novel_excerpt":
+    if kind == "text_excerpt":
         has_text = isinstance(params.get("text"), str) and params["text"] != ""
         has_offset = isinstance(params.get("start_offset"), int) and isinstance(
             params.get("end_offset"), int
         )
         if not (has_text or has_offset):
             raise BadRequestError(
-                "novel_excerpt requires 'text' or (start_offset, end_offset)",
+                "text_excerpt requires 'text' or (start_offset, end_offset)",
                 {"kind": kind},
             )
     elif kind == "image_edit":
@@ -59,7 +59,7 @@ def validate_params(kind: str, params: dict) -> None:
                 "video_edit requires at least one of ab/playback_rate/crop/muted",
                 {"kind": kind},
             )
-    elif kind in ("novel_format", "format_convert") and not isinstance(
+    elif kind in ("text_format", "format_convert") and not isinstance(
         params.get("to"), str
     ):
         raise BadRequestError("format params require 'to'", {"kind": kind})

@@ -8,7 +8,7 @@ from app.services.chunking import split_text
 
 class TestSplitText:
     def test_short_text_single_chunk(self):
-        assert split_text("短篇小说，就一句。", chunk_size=100) == ["短篇小说，就一句。"]
+        assert split_text("短篇文本，就一句。", chunk_size=100) == ["短篇文本，就一句。"]
 
     def test_paragraph_respecting(self):
         text = "第一段很好。\n\n第二段也很棒。\n\n第三段落。"

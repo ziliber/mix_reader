@@ -17,13 +17,13 @@ import structlog
 logger = structlog.get_logger()
 
 SKILL_TOOLS = [
-    ("search_novels", "keyword, tag, library_id, media_type, limit", "按关键字/标签/类型检索文件"),
+    ("search_texts", "keyword, tag, library_id, media_type, limit", "按关键字/标签/类型检索文件"),
     ("find_by_tag", "tag, limit", "按标签名检索文件"),
     ("get_file", "file_id", "获取单个文件信息"),
     ("list_copies", "root_file_id, kind, limit", "列出副本"),
     ("search_vector", "query, library_id, top_k", "向量检索片段（需先建索引）"),
     ("task_status", "task_id", "查询后台任务状态"),
-    ("create_excerpt_copy", "file_id, text, title", "新建小说选段副本（只读源）"),
+    ("create_excerpt_copy", "file_id, text, title", "新建文本选段副本（只读源）"),
     ("create_edit_copy", "file_id, title, to", "新建格式编辑副本"),
     ("create_convert_copy", "file_id, preset", "新建转码副本并触发后台转换"),
     ("describe_file", "file_id, description", "写文件描述/剧情大纲（只写元数据）"),
@@ -54,7 +54,7 @@ def _sk_md(frontend_origin: str) -> str:
         "## 调用示例",
         "",
         "```json",
-        '{"method": "tools/call", "params": {"name": "search_novels", "arguments": {"tag": "武侠"}}}',  # noqa: E501
+        '{"method": "tools/call", "params": {"name": "search_texts", "arguments": {"tag": "武侠"}}}',  # noqa: E501
         "",
         '{"method": "tools/call", "params": {"name": "create_excerpt_copy", "arguments": {"file_id": "<id>", "text": "选段内容"}}}',  # noqa: E501
         "```",

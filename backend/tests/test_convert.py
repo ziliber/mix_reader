@@ -2,9 +2,9 @@
 
 媒体转换需真实 ffmpeg（CI/本机未必有），故聚焦不依赖 ffmpeg 的确定性逻辑：
 - 预设定义 / 建议 / 校验
-- 转换计划构建（novel 不经 ffmpeg、media 匹配、非法目标 400）
+- 转换计划构建（text 不经 ffmpeg、media 匹配、非法目标 400）
 - 产物路径命名（新增不覆盖）
-- 小说转换端到端（txt / md，产物落库 + format_convert 副本 + artifact 读取）
+- 文本转换端到端（txt / md，产物落库 + format_convert 副本 + artifact 读取）
 """
 import uuid
 
@@ -29,7 +29,7 @@ class TestPresets:
         assert ffmpeg.suggest_preset("video", "mov") == "h265"
         assert ffmpeg.suggest_preset("image", "png") == "png"
         assert ffmpeg.suggest_preset("image", "jpg") == "jpg"
-        assert ffmpeg.suggest_preset("novel", "txt") == "txt"
+        assert ffmpeg.suggest_preset("text", "txt") == "txt"
 
     def test_get_preset_mismatch_rejected(self):
         with pytest.raises(BadRequestError):
@@ -44,14 +44,14 @@ class TestConvertPlan:
         assert plan["target_ext"] == "mp4"
         assert len(plan["args"]) > 0
 
-    def test_novel_plan_no_ffmpeg(self):
-        plan = ffmpeg.build_convert_plan("novel", "txt", preset="md")
+    def test_text_plan_no_ffmpeg(self):
+        plan = ffmpeg.build_convert_plan("text", "txt", preset="md")
         assert plan["via_ffmpeg"] is False
         assert plan["target_ext"] == "md"
 
     def test_invalid_target_rejected(self):
         with pytest.raises(BadRequestError):
-            ffmpeg.build_convert_plan("novel", "txt", preset="txt", to_ext="exe")
+            ffmpeg.build_convert_plan("text", "txt", preset="txt", to_ext="exe")
 
 
 class TestOutputNaming:
@@ -83,7 +83,7 @@ class TestOutputNaming:
 
 
 
-async def test_novel_convert_txt(tmp_path):
+async def test_text_convert_txt(tmp_path):
     """txt 源 → md/txt 转换：产物落库 + format_convert 副本 + artifact 可读。"""
     from sqlalchemy import delete
 
@@ -101,7 +101,7 @@ async def test_novel_convert_txt(tmp_path):
         await session.refresh(lib)
         f = File(
             library_id=lib.id, path="源文件.txt", name="源文件.txt",
-            media_type="novel", size=0,
+            media_type="text", size=0,
         )
         session.add(f)
         await session.commit()
@@ -149,7 +149,7 @@ async def test_novel_convert_txt(tmp_path):
 
 
 
-async def test_novel_convert_txt_source(tmp_path):
+async def test_text_convert_txt_source(tmp_path):
     """txt 源 → txt（同名格式不同：源是 .txt 目标是 md 已测；此测纯 txt→txt 序号）。"""
     from sqlalchemy import delete
 
@@ -167,7 +167,7 @@ async def test_novel_convert_txt_source(tmp_path):
         await session.refresh(lib)
         f = File(
             library_id=lib.id, path="笔记.md", name="笔记.md",
-            media_type="novel", size=0,
+            media_type="text", size=0,
         )
         session.add(f)
         await session.commit()
@@ -204,7 +204,7 @@ class TestSkillBundle:
         assert cfg["mcpServers"]["mix-reader"]["url"] == "http://example.com:8100/api/mcp"
 
         sk = z.read("SKILL.md").decode()
-        assert "search_novels" in sk
+        assert "search_texts" in sk
         assert "create_excerpt_copy" in sk
         assert "禁止删除" in sk or "删除" in sk
 

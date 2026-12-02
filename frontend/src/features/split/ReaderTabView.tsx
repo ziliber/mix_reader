@@ -3,17 +3,17 @@
  *
  * - image / animation：直接展示大图
  * - video：视频播放（保留控制条）
- * - novel：用 useNovelText 按段落渲染可滚动正文（分屏场景的轻量阅读，不含单屏那套复杂分页/标记交互）
+ * - text：用 useTextContent 按段落渲染可滚动正文（分屏场景的轻量阅读，不含单屏那套复杂分页/标记交互）
  * - 其它：占位提示
  */
 import * as React from 'react'
 import { FileQuestion, Loader2 } from 'lucide-react'
 
-import { useFile, useNovelText } from '@/features/library/queries'
+import { useFile, useTextContent } from '@/features/library/queries'
 import { contentUrl, type FileItem } from '@/lib/api'
 
-function NovelPane({ fileId, simplify }: { fileId: string; simplify?: boolean }) {
-  const { data, isLoading } = useNovelText(fileId, {
+function TextPane({ fileId, simplify }: { fileId: string; simplify?: boolean }) {
+  const { data, isLoading } = useTextContent(fileId, {
     simplify,
     limit: 100000,
   })
@@ -69,8 +69,8 @@ function renderByType(f: FileItem) {
       />
     )
   }
-  if (f.media_type === 'novel') {
-    return <NovelPane fileId={f.id} simplify={f.simplify} />
+  if (f.media_type === 'text') {
+    return <TextPane fileId={f.id} simplify={f.simplify} />
   }
   return (
     <div className="flex h-full items-center justify-center gap-2 text-xs text-muted-foreground">

@@ -39,16 +39,16 @@ async def detect_ffmpeg():
 
 @router.get("/presets")
 async def list_presets(media: str | None = Query(default=None)):
-    """列出转换预设；media 可为 video/image/novel。"""
-    if media and media not in ("video", "image", "novel"):
-        raise BadRequestError(f"media 仅支持 video/image/novel，收到 {media}")
+    """列出转换预设；media 可为 video/image/text。"""
+    if media and media not in ("video", "image", "text"):
+        raise BadRequestError(f"media 仅支持 video/image/text，收到 {media}")
     return {"items": ffmpeg.list_presets(media)}
 
 
 @router.get("/formats")
 async def list_formats(media: str | None = Query(default=None)):
     """列出各媒体类型支持的目标格式。"""
-    media_list = [media] if media else ["video", "image", "novel"]
+    media_list = [media] if media else ["video", "image", "text"]
     out = {}
     for m in media_list:
         out[m] = ffmpeg.supported_targets(m)
@@ -73,7 +73,7 @@ async def create_convert(
     from app.services.media import ext_of, media_type_for
 
     media = media_type_for(f.name)
-    if media not in ("video", "image", "novel"):
+    if media not in ("video", "image", "text"):
         raise BadRequestError(f"不支持转换 {media} 类型文件", {"media": media})
     ffmpeg.build_convert_plan(media, ext_of(f.path), preset=preset, to_ext=to_ext)
 

@@ -6,12 +6,12 @@ import { Dialog } from '@/components/ui/dialog'
 import { useAIConfigs, useEnhance } from '@/features/ai/queries'
 
 const KINDS: { value: string; label: string; desc: string }[] = [
-  { value: 'tag', label: '批量打标签', desc: '为小说生成 3-8 个标签并自动打上' },
-  { value: 'describe', label: '批量写描述', desc: '概括小说内容写入描述字段' },
+  { value: 'tag', label: '批量打标签', desc: '为文本生成 3-8 个标签并自动打上' },
+  { value: 'describe', label: '批量写描述', desc: '概括文本内容写入描述字段' },
   { value: 'outline', label: '批量生成大纲', desc: '生成剧情大纲（写入描述，前置[大纲]）' },
 ]
 
-/** 批量 AI 增强对话框：对当前阅读库的全部小说执行打标签/描述/大纲（后台任务）。 */
+/** 批量 AI 增强对话框：对当前阅读库的全部文本执行打标签/描述/大纲（后台任务）。 */
 export function BatchEnhanceDialog({
   libraryId,
   open,
@@ -39,7 +39,7 @@ export function BatchEnhanceDialog({
         <p className="text-sm text-muted-foreground">
           {fileIds?.length
             ? `将处理选中的 ${fileIds.length} 个文件（后台任务）`
-            : '将处理当前阅读库的全部小说（后台任务）'}
+            : '将处理当前阅读库的全部文本（后台任务）'}
         </p>
 
         {chatList.length === 0 ? (

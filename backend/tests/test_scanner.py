@@ -33,8 +33,8 @@ async def test_scan_inserts_and_marks_missing(tmp_path):
         ).scalars().all()
         assert len(files) == 4
         media_types = {f.name: f.media_type for f in files}
-        assert media_types["a.txt"] == "novel"
-        assert media_types["b.md"] == "novel"
+        assert media_types["a.txt"] == "text"
+        assert media_types["b.md"] == "text"
         assert media_types["img.png"] == "image"
         assert media_types["movie.mp4"] == "video"
 

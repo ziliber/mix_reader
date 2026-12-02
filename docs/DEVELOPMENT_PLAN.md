@@ -163,8 +163,8 @@ mix_reader/
 
 | kind | 适用媒体 | params 示例 | 是否需产物 |
 |---|---|---|---|
-| `novel_excerpt` | 小说 | `{ "text": "...", "start_offset": 1200, "end_offset": 3400, "source_sha256": "..." }` | 否 |
-| `novel_format` | 小说 | `{ "to": "txt\|md", "preset": "..." }` + `artifact_path` | **是**（放原目录，文件名加标识） |
+| `text_excerpt` | 文本 | `{ "text": "...", "start_offset": 1200, "end_offset": 3400, "source_sha256": "..." }` | 否 |
+| `text_format` | 文本 | `{ "to": "txt\|md", "preset": "..." }` + `artifact_path` | **是**（放原目录，文件名加标识） |
 | `image_edit` | 图片 | `{ "crop": {x,y,w,h}, "rotation": 90, "zoom": 1.4, "flip_h": false }` | 否（实时渲染） |
 | `video_edit` | 视频 | `{ "ab": {a,b,enabled}, "playback_rate": 1.25, "crop": {x,y,w,h}, "muted": true }` | 否（实时渲染） |
 | `format_convert` | 视频/图片/音频 | `{ "from": "mov", "to": "mp4", "codec": "h265", "crf": 28, "preset": "medium" }` + `artifact_path` | **是**（放原目录，文件名加标识） |
@@ -218,7 +218,7 @@ mix_reader/
 ## 六、前端架构
 
 - **路由约定**：`/library/$libraryId`（文件列表）、`/reader/$fileId`（阅读器）、`/split`（分屏）、`/settings`、`/help`。
-  - 分屏示例：`/split?panels=[{"id":"a","type":"novel","fileId":"f1","copyId":null},{"id":"b","type":"video","fileId":"f2","copyId":"c3"}]&sizes=[55,45]`
+  - 分屏示例：`/split?panels=[{"id":"a","type":"text","fileId":"f1","copyId":null},{"id":"b","type":"video","fileId":"f2","copyId":"c3"}]&sizes=[55,45]`
   - 使用 `validateSearch`（Zod）校验，`retainSearchParams` 跨路由保留上下文，`stripSearchParams` 去掉默认值。
 - **自定义 hooks**（统一封装，禁止在组件内重复实现）：
   - `useVirtualList(fileId)`：正文/列表虚拟滚动 + 滚动位置持久化
@@ -309,7 +309,7 @@ queued → running → succeeded
 
 | 工具 | 权限 |
 |---|---|
-| `search_novels(plot/tag/keyword)`、`find_by_tag`、`get_file`、`list_copies` | 只读 |
+| `search_texts(plot/tag/keyword)`、`find_by_tag`、`get_file`、`list_copies` | 只读 |
 | `search_vector(query, scope)` | 只读 |
 | `task_status(task_id)` | 只读 |
 | `create_excerpt_copy`、`create_edit_copy`、`create_convert_copy` | **仅新建副本** |

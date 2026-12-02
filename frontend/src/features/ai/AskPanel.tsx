@@ -6,7 +6,7 @@ import { useAsk, useAIConfigs } from '@/features/ai/queries'
 
 const PRESET_QUESTIONS = ['这本书讲了什么？', '主要人物有哪些？', '结局是什么？']
 
-/** 小说内提问面板：可带入全文或当前选中的文字。 */
+/** 文本内提问面板：可带入全文或当前选中的文字。 */
 export function AskPanel({
   fileId,
   selectedText,
@@ -86,7 +86,7 @@ export function AskPanel({
         <textarea
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="向小说提问…"
+          placeholder="向文本提问…"
           rows={2}
           className="flex-1 resize-none rounded-md border border-input bg-background p-2 text-sm"
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit() }}

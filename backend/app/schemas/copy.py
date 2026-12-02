@@ -4,7 +4,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 COPY_KINDS = {
-    "novel_excerpt", "novel_format", "image_edit", "video_edit", "format_convert",
+    "text_excerpt", "text_format", "image_edit", "video_edit", "format_convert",
 }
 SOURCE_TYPES = {"file", "copy"}
 

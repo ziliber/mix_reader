@@ -10,8 +10,8 @@ import type { CopyItem, CopyKind } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const KIND_LABEL: Record<CopyKind, string> = {
-  novel_excerpt: '选段',
-  novel_format: '格式',
+  text_excerpt: '选段',
+  text_format: '格式',
   image_edit: '图片编辑',
   video_edit: '视频编辑',
   format_convert: '格式转换',
@@ -50,7 +50,7 @@ export function CopySidebar({
           <p className="p-3 text-xs text-muted-foreground">加载中…</p>
         ) : copies.length === 0 ? (
           <p className="p-3 text-xs leading-relaxed text-muted-foreground">
-            还没有副本。选中小说文字、调整图片或视频参数后，用右键菜单「建立副本」保存。
+            还没有副本。选中文本文字、调整图片或视频参数后，用右键菜单「建立副本」保存。
           </p>
         ) : (
           <ul className="space-y-1">

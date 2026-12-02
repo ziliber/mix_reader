@@ -1,7 +1,7 @@
 """文件内容读取：fsspec 统一、编码检测、繁简转换、HTTP Range 流。
 
 - 二进制（图片/视频/动图/docx）：支持 Range，供 video 拖动进度、浏览器按需加载。
-- 小说文本（txt/md/docx）：编码自动检测，按段落切分，可选繁转简（Q6）。
+- 文本（txt/md/docx）：编码自动检测，按段落切分，可选繁转简（Q6）。
 """
 from __future__ import annotations
 
@@ -143,13 +143,13 @@ def extract_docx_text(raw: bytes) -> str:
 
 
 @dataclass
-class NovelText:
+class TextContent:
     paragraphs: list[str]
     encoding: str
     simplified: bool
 
 
-def load_novel_text(lib: Library, f: File, simplify: bool) -> NovelText:
+def load_text_content(lib: Library, f: File, simplify: bool) -> TextContent:
     raw = read_all_bytes(lib, f)
     if ext_of(f.name) == "docx":
         text, enc = extract_docx_text(raw), "docx"
@@ -162,4 +162,4 @@ def load_novel_text(lib: Library, f: File, simplify: bool) -> NovelText:
     # 统一换行、保留段落（空行作为段落间隔，供虚拟列表渲染）
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     paragraphs = [line for line in text.split("\n")]
-    return NovelText(paragraphs=paragraphs, encoding=enc, simplified=ok)
+    return TextContent(paragraphs=paragraphs, encoding=enc, simplified=ok)

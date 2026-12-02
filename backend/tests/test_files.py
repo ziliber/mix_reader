@@ -55,7 +55,7 @@ async def test_file_list_detail_and_filters(tmp_path):
                 }
 
                 r = await c.get(
-                    "/api/files", params={"library_id": lib_id, "media_type": "novel"}
+                    "/api/files", params={"library_id": lib_id, "media_type": "text"}
                 )
                 assert {i["name"] for i in r.json()["items"]} == {"alpha.txt", "beta.md"}
 
@@ -91,7 +91,7 @@ async def test_file_list_detail_and_filters(tmp_path):
                 session.add(
                     Copy(
                         source_type="file", source_id=f.id,
-                        kind="novel_excerpt", title="节选", params={"text": "hi"},
+                        kind="text_excerpt", title="节选", params={"text": "hi"},
                     )
                 )
                 await session.commit()
@@ -182,7 +182,7 @@ async def test_file_content_range_and_text(tmp_path):
                 assert r.json()["encoding"] == "gb18030"
                 assert "简体中文" in r.json()["paragraphs"][0]
 
-                # 非小说类型拒绝
+                # 非文本类型拒绝
                 r = await c.get(f"/api/files/{mp4.id}/text")
                 assert r.status_code == 400
         finally:
@@ -206,7 +206,7 @@ async def test_file_update_move_delete(tmp_path):
             session.add(
                 Copy(
                     source_type="file", source_id=a.id,
-                    kind="novel_excerpt", title="节选", params={},
+                    kind="text_excerpt", title="节选", params={},
                 )
             )
             await session.commit()

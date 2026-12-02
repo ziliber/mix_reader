@@ -2,7 +2,7 @@
 
 使用 mcp SDK 的进程内 Client（官方推荐测试方式），验证：
 - 工具枚举（11 个，只读 + 仅新建副本/写元数据 分类）
-- 只读工具：search_novels / get_file / task_status（空库/无效 id 安全）
+- 只读工具：search_texts / get_file / task_status（空库/无效 id 安全）
 - 写工具：describe_file（写文件元数据）、create_excerpt_copy（新建副本）、
   tag_copy（打标签）
 """
@@ -23,7 +23,7 @@ async def test_tool_list_includes_core():
         r = await client.list_tools()
         tools = getattr(r, "tools", r)
         names = [t.name for t in tools]
-        assert "search_novels" in names
+        assert "search_texts" in names
         assert "find_by_tag" in names
         assert "get_file" in names
         assert "list_copies" in names
@@ -59,7 +59,7 @@ async def _mk_file(tmp_path, tag_prefix=""):
         await session.commit()
         await session.refresh(lib)
         lib_id = str(lib.id)
-        f = File(library_id=lib.id, path="a.txt", name="a.txt", media_type="novel")
+        f = File(library_id=lib.id, path="a.txt", name="a.txt", media_type="text")
         session.add(f)
         await session.commit()
         await session.refresh(f)
@@ -100,7 +100,7 @@ async def test_write_tools_and_read(tmp_path):
                 "create_excerpt_copy", {"file_id": fid, "text": "第一章", "title": "选段"}
             )
             copy = json.loads(res.structured_content["result"])
-            assert copy["kind"] == "novel_excerpt"
+            assert copy["kind"] == "text_excerpt"
             assert copy["root_file_id"] == fid
 
             # 打标签
@@ -111,7 +111,7 @@ async def test_write_tools_and_read(tmp_path):
             assert tagres["tagged"] is True
 
             # 只读：按标签检索该文件
-            res = await client.call_tool("search_novels", {"tag": tag})
+            res = await client.call_tool("search_texts", {"tag": tag})
             search = json.loads(res.structured_content["result"])
             assert any(f2["id"] == fid for f2 in search.get("items", []))
 

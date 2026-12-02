@@ -26,7 +26,7 @@ export function formatWhen(iso: string | null | undefined): string {
 }
 
 export const MEDIA_LABELS: Record<string, string> = {
-  novel: '小说',
+  text: '文本',
   image: '图片',
   animation: '动图',
   video: '视频',
@@ -35,7 +35,7 @@ export const MEDIA_LABELS: Record<string, string> = {
 
 export const MEDIA_TABS = [
   { value: 'all', label: '全部' },
-  { value: 'novel', label: '小说' },
+  { value: 'text', label: '文本' },
   { value: 'image', label: '图片' },
   { value: 'animation', label: '动图' },
   { value: 'video', label: '视频' },

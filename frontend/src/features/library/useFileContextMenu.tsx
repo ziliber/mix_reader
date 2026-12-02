@@ -65,7 +65,7 @@ export function useFileContextMenu(opts: Options = {}) {
           icon: <Pencil className="size-4" />,
           onSelect: () => opts.onRename?.(f),
         },
-        ...(f.media_type === 'novel'
+        ...(f.media_type === 'text'
           ? [
               {
                 label: f.simplify ? '关闭繁转简' : '开启繁转简（记住）',
@@ -103,7 +103,7 @@ export function useFileContextMenu(opts: Options = {}) {
               } as ContextMenuItem,
             ]
           : []),
-        ...(['video', 'image', 'novel'].includes(f.media_type)
+        ...(['video', 'image', 'text'].includes(f.media_type)
           ? [
               {
                 label: '格式转换…',

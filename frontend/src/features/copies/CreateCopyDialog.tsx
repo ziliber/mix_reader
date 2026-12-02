@@ -14,7 +14,7 @@ export interface CreateCopyIntent {
   defaultTitle: string
 }
 
-/** 统一创建副本入口：小说选段 / 图片编辑 / 视频编辑 / 基于副本再建。 */
+/** 统一创建副本入口：文本选段 / 图片编辑 / 视频编辑 / 基于副本再建。 */
 export function CreateCopyDialog({
   intent,
   onClose,

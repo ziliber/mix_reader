@@ -24,7 +24,7 @@ async def _make(session, tmp_path):
     session.add(lib)
     await session.commit()
     await session.refresh(lib)
-    f = File(library_id=lib.id, path="a.txt", name="a.txt", media_type="novel")
+    f = File(library_id=lib.id, path="a.txt", name="a.txt", media_type="text")
     session.add(f)
     await session.commit()
     await session.refresh(f)
@@ -163,7 +163,7 @@ async def test_favorite_crud_note_and_mirror(tmp_path):
                 assert r.status_code == 201, r.text
                 assert r.json()["title"] == "a.txt"
                 assert r.json()["note"] == "想读"
-                assert r.json()["media_type"] == "novel"
+                assert r.json()["media_type"] == "text"
 
                 # list 含 note
                 favs = (await c.get("/api/favorites")).json()

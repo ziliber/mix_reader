@@ -19,7 +19,7 @@ import { defaultReaderSearch } from '@/lib/search'
 import { formatSize } from '@/lib/utils'
 
 const MEDIA_ICON: Record<string, React.ReactNode> = {
-  novel: <FileText className="size-4" />,
+  text: <FileText className="size-4" />,
   image: <ImageIcon className="size-4" />,
   animation: <Film className="size-4" />,
   video: <Film className="size-4" />,
@@ -29,7 +29,7 @@ const MEDIA_ICON: Record<string, React.ReactNode> = {
 /** 文件类型筛选项（与 utils.MEDIA_LABELS 对应）。 */
 const TYPE_FILTERS: { value: string; label: string }[] = [
   { value: 'all', label: '全部' },
-  { value: 'novel', label: '小说' },
+  { value: 'text', label: '文本' },
   { value: 'image', label: '图片' },
   { value: 'animation', label: '动图' },
   { value: 'video', label: '视频' },

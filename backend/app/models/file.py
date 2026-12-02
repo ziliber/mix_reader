@@ -35,7 +35,7 @@ class File(TimestampMixin, Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     favorite: Mapped[bool] = mapped_column(Boolean, default=False)
     missing: Mapped[bool] = mapped_column(Boolean, default=False)
-    # Q6：繁简转换开关（per-novel 持久化；开启时新建副本而非覆盖原件）。
+    # Q6：繁简转换开关（per-text 持久化；开启时新建副本而非覆盖原件）。
     simplify: Mapped[bool] = mapped_column(Boolean, default=False)
 
     library: Mapped["Library"] = relationship(back_populates="files")  # noqa: F821

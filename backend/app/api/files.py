@@ -137,15 +137,15 @@ async def file_text(
     limit: int = Query(0, ge=0, le=200000, description="0 = 全部段落"),
     session: AsyncSession = Depends(get_db),
 ):
-    """小说正文：编码自动检测，按段落切分；simplify 默认取文件持久开关（Q6）。"""
+    """文本正文：编码自动检测，按段落切分；simplify 默认取文件持久开关（Q6）。"""
     f, _ = await _get(session, file_id)
-    if f.media_type != "novel":
-        raise BadRequestError("Text endpoint is only for novels")
+    if f.media_type != "text":
+        raise BadRequestError("Text endpoint is only for text files")
     lib = await _lib(session, f)
     if lib is None:
         raise NotFoundError("Library not found")
     use_simplify = f.simplify if simplify is None else simplify
-    text = content_svc.load_novel_text(lib, f, use_simplify)
+    text = content_svc.load_text_content(lib, f, use_simplify)
     total = len(text.paragraphs)
     end = total if limit == 0 else min(offset + limit, total)
     return TextOut(

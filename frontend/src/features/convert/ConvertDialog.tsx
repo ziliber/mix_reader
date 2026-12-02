@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 const MEDIA_LABEL: Record<string, string> = {
   video: '视频',
   image: '图片',
-  novel: '小说',
+  text: '文本',
 }
 
 /** 格式转换对话框：选择预设/目标格式，创建后台转换任务。 */

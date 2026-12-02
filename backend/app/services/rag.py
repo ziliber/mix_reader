@@ -46,16 +46,16 @@ async def search_library(
     return hits
 
 
-async def ask_novel(
+async def ask_text(
     session: AsyncSession,
     file_id: uuid.UUID,
     question: str,
     selection: str | None = None,
     chat_config_id: uuid.UUID | None = None,
 ) -> str:
-    """小说内提问：带入全文或选中文字；超过窗口上限时分块召回。"""
+    """文本内提问：带入全文或选中文字；超过窗口上限时分块召回。"""
     from app.models.file import File
-    from app.services.content import load_novel_text
+    from app.services.content import load_text_content
 
     file = await session.get(File, file_id)
     if file is None:
@@ -71,7 +71,7 @@ async def ask_novel(
         raise BadRequestError("尚未配置对话模型（chat）")
 
     # 取提示词模板
-    prompt = await ai_repo.prompt_get(session, "ask_novel")
+    prompt = await ai_repo.prompt_get(session, "ask_text")
     template = prompt.content if prompt else (
         "基于下方原文回答：\n{context}\n\n问题：{question}")
 
@@ -80,9 +80,9 @@ async def ask_novel(
         context = selection
     else:
         lib = await session.get(Library, lib_id)
-        if file.media_type != "novel":
-            raise BadRequestError("只有小说支持提问")
-        text = "\n".join(load_novel_text(lib, file, simplify=True).paragraphs)
+        if file.media_type != "text":
+            raise BadRequestError("只有文本支持提问")
+        text = "\n".join(load_text_content(lib, file, simplify=True).paragraphs)
         # 简化窗口判断：超 20000 字符走检索（有索引则召回，无则截断）
         if len(text) > 20000:
             try:

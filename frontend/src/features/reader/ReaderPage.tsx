@@ -22,7 +22,7 @@ import { FavoriteDialog } from '@/features/organization/FavoriteDialog'
 import { TagManageDialog } from '@/features/organization/TagManageDialog'
 import { AskPanel } from '@/features/ai/AskPanel'
 import { ImageViewer, useImageEdit, type ImageEditState } from '@/features/reader/ImageViewer'
-import { NovelReader } from '@/features/reader/NovelReader'
+import { TextReader } from '@/features/reader/TextReader'
 import { VideoPlayer } from '@/features/reader/VideoPlayer'
 import { useIsNarrow } from '@/hooks/useMediaQuery'
 import type { CopyItem, FileItem, TagTarget } from '@/lib/api'
@@ -132,9 +132,9 @@ export function ReaderPage() {
         icon: <MoreHorizontal className="size-4" />,
         onSelect: () => { setDescText(file.description ?? ''); setDescOpen(true) },
       },
-      ...(file.media_type === 'novel'
+      ...(file.media_type === 'text'
         ? [{
-            label: '繁简转换（每篇小说记住）',
+            label: '繁简转换（每篇文本记住）',
             icon: <Languages className="size-4" />,
             onSelect: () => update.mutate({ id: file.id, data: { simplify: !file.simplify } }),
           } as ContextMenuItem]
@@ -170,7 +170,7 @@ export function ReaderPage() {
             onSelect: () => imgEdit.setEditing(true),
           } as ContextMenuItem]
         : []),
-      ...(['video', 'image', 'novel'].includes(file.media_type)
+      ...(['video', 'image', 'text'].includes(file.media_type)
         ? [{
             label: '格式转换…',
             icon: <FileOutput className="size-4" />,
@@ -241,7 +241,7 @@ export function ReaderPage() {
               返回原件
             </Button>
           )}
-          {file.media_type === 'novel' && !file.name.toLowerCase().endsWith('.docx') && (
+          {file.media_type === 'text' && !file.name.toLowerCase().endsWith('.docx') && (
             <div className="flex items-center gap-1.5 text-xs">
               <Languages className="size-4 text-muted-foreground" />
               <Switch checked={simplify} onCheckedChange={(v) => setSearch({ simplify: v ? '1' : '0' })} aria-label="繁简转换" />
@@ -253,7 +253,7 @@ export function ReaderPage() {
           <Button variant="ghost" size="icon" onClick={() => setSidebarOpen((v) => !v)} aria-label="副本栏" title="副本栏">
             <Layers className="size-4" />
           </Button>
-          {file.media_type === 'novel' && (
+          {file.media_type === 'text' && (
             <Button variant="ghost" size="icon" onClick={() => setAskOpen((v) => !v)} aria-label="向模型提问" title="向模型提问">
               <Sparkles className="size-4" />
             </Button>
@@ -377,9 +377,9 @@ function ReaderBody({
 }) {
   const common = { onCreateCopy, copyParams }
   switch (file.media_type) {
-    case 'novel':
+    case 'text':
       return (
-        <NovelReader
+        <TextReader
           key={copyParamsKey}
           fileId={file.id}
           isDocx={file.name.toLowerCase().endsWith('.docx')}

@@ -84,7 +84,7 @@ def build_mcp() -> object:
     # ---------------- 只读工具 ----------------
 
     @mcp.tool()
-    async def search_novels(
+    async def search_texts(
         keyword: str = "",
         tag: str = "",
         library_id: str = "",
@@ -113,7 +113,7 @@ def build_mcp() -> object:
     @mcp.tool()
     async def find_by_tag(tag: str, limit: int = 50) -> str:
         """按标签名检索文件（只读）。"""
-        return await search_novels(tag=tag, limit=limit)
+        return await search_texts(tag=tag, limit=limit)
 
     @mcp.tool()
     async def get_file(file_id: str) -> str:
@@ -145,7 +145,7 @@ def build_mcp() -> object:
 
     @mcp.tool()
     async def search_vector(query: str, library_id: str = "", top_k: int = 5) -> str:
-        """向量检索小说片段（只读；需先建索引）。"""
+        """向量检索文本片段（只读；需先建索引）。"""
         async with SessionLocal() as session:
             hits = await rag.search_library(
                 session,
@@ -180,14 +180,14 @@ def build_mcp() -> object:
     async def create_excerpt_copy(
         file_id: str, text: str = "", title: str = "选段副本", description: str = ""
     ) -> str:
-        """为小说文件创建选段副本（仅新建副本，改动不落回原文件）。"""
+        """为文本文件创建选段副本（仅新建副本，改动不落回原文件）。"""
         _audit("create_excerpt_copy", {"file_id": file_id, "title": title})
         async with SessionLocal() as session:
             c = Copy(
                 source_type="file",
                 source_id=uuid.UUID(file_id),
                 root_file_id=uuid.UUID(file_id),
-                kind="novel_excerpt",
+                kind="text_excerpt",
                 title=title,
                 description=description or None,
                 params={"text": text} if text else {},
@@ -201,14 +201,14 @@ def build_mcp() -> object:
     async def create_edit_copy(
         file_id: str, title: str = "编辑副本", description: str = "", to: str = "md"
     ) -> str:
-        """为小说文件创建格式编辑副本（仅新建副本）。"""
+        """为文本文件创建格式编辑副本（仅新建副本）。"""
         _audit("create_edit_copy", {"file_id": file_id, "to": to, "title": title})
         async with SessionLocal() as session:
             c = Copy(
                 source_type="file",
                 source_id=uuid.UUID(file_id),
                 root_file_id=uuid.UUID(file_id),
-                kind="novel_format",
+                kind="text_format",
                 title=title,
                 description=description or None,
                 params={"to": to},

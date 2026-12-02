@@ -18,7 +18,7 @@ from app.models.library import Library
 from app.models.organization import Tag, Tagging
 from app.repositories import ai_repo, org_repo
 from app.services.ai_client import build_client, format_prompt
-from app.services.content import load_novel_text
+from app.services.content import load_text_content
 
 logger = structlog.get_logger()
 
@@ -47,7 +47,7 @@ async def _preview_text(
     session: AsyncSession, lib: Library, file: File, max_len: int = 4000
 ) -> str:
     try:
-        text = load_novel_text(lib, file, simplify=True).text
+        text = load_text_content(lib, file, simplify=True).text
     except Exception:
         return ""
     return text[:max_len]

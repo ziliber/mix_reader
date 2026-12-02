@@ -74,7 +74,7 @@ async def test_tree_and_ensure_file(tmp_path):
         )
         assert r.status_code == 200
         fid = r.json()["file_id"]
-        assert r.json()["media_type"] in ("novel", "text", "other")
+        assert r.json()["media_type"] in ("text", "other")
 
         # 再次 ensure 不重复建（created=False，file_id 一致）
         r = await c.post(

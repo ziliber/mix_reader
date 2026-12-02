@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 
 const READ_TOOLS = [
-  ['search_novels', 'keyword / tag / library_id', '按关键字、标签、类型检索文件'],
+  ['search_texts', 'keyword / tag / library_id', '按关键字、标签、类型检索文件'],
   ['find_by_tag', 'tag', '按标签名检索文件'],
   ['get_file', 'file_id', '获取单个文件信息'],
   ['list_copies', 'root_file_id / kind', '列出副本'],
@@ -14,7 +14,7 @@ const READ_TOOLS = [
 ]
 
 const WRITE_TOOLS = [
-  ['create_excerpt_copy', 'file_id / text', '新建小说选段副本'],
+  ['create_excerpt_copy', 'file_id / text', '新建文本选段副本'],
   ['create_edit_copy', 'file_id / to', '新建格式编辑副本'],
   ['create_convert_copy', 'file_id / preset', '新建转码副本并触发后台转换'],
   ['describe_file', 'file_id / description', '写文件描述 / 剧情大纲'],
@@ -142,8 +142,8 @@ export function HelpPage() {
             <li>文件列表支持按类型筛选、搜索、虚拟滚动，右键呼出常用命令</li>
             <li>阅读地址栏参数保存了筛选、滚动位置、繁简与倍速，刷新可恢复</li>
             <li>视频默认静音，可在播放条开启声音或调整倍速</li>
-            <li>阅读库内可配置索引，向小说提问或让 AI 打标签 / 写描述 / 生成大纲</li>
-            <li>文件支持格式转换（视频 H.264/H.265、图片 JPEG/PNG、小说 txt/md）</li>
+            <li>阅读库内可配置索引，向文本提问或让 AI 打标签 / 写描述 / 生成大纲</li>
+            <li>文件支持格式转换（视频 H.264/H.265、图片 JPEG/PNG、文本 txt/md）</li>
           </ul>
         </Card>
       </div>

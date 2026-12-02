@@ -54,7 +54,7 @@ async def _setup_library(session, tmp_path):
     await session.commit()
     await session.refresh(lib)
     for name, path in (("alpha.txt", "alpha.txt"), ("beta.txt", "beta.txt")):
-        session.add(File(library_id=lib.id, path=path, name=name, media_type="novel"))
+        session.add(File(library_id=lib.id, path=path, name=name, media_type="text"))
     ai = AIConfig(name="emb", base_url="http://x", api_key_ref="k",
                   model="m", purpose="embedding", params={})
     session.add(ai)

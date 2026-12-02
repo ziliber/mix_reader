@@ -3,7 +3,7 @@
 - 容器内使用系统安装的 ffmpeg（Docker apt 包，含 libx264/libx265）；
 - 本地开发若 PATH 无 ffmpeg，回退到 imageio-ffmpeg 的捆绑二进制（无 libx265，
   仅用于兜底基本探测）；
-- 预设定义与检验（视频/图片/小说三个大类）。
+- 预设定义与检验（视频/图片/文本三个大类）。
 """
 from __future__ import annotations
 
@@ -143,17 +143,17 @@ _PRESETS: dict[str, dict] = {
             "-c:v", "png", "-frames:v", "1",
         ],
     },
-    # 小说（不经过 ffmpeg）
+    # 文本（不经过 ffmpeg）
     "txt": {
         "label": "纯文本 TXT",
-        "media": "novel",
+        "media": "text",
         "description": "转为 UTF-8 纯文本",
         "ext": "txt",
         "args": [],
     },
     "md": {
         "label": "Markdown",
-        "media": "novel",
+        "media": "text",
         "description": "转为 Markdown（保留段落结构）",
         "ext": "md",
         "args": [],
@@ -162,7 +162,7 @@ _PRESETS: dict[str, dict] = {
 
 
 def list_presets(media: str | None = None) -> list[dict]:
-    """列出预设；media 可为 video/image/novel；None 返回全部。"""
+    """列出预设；media 可为 video/image/text；None 返回全部。"""
     items = []
     for key, meta in _PRESETS.items():
         if media is None or meta["media"] == media:
@@ -201,7 +201,7 @@ def suggest_preset(media: str, src_ext: str) -> str:
         return "h265"
     if media == "image":
         return "png" if src_ext in {"png", "gif", "apng", "webp", "svg"} else "jpg"
-    if media == "novel":
+    if media == "text":
         return "txt"
     return "h264"
 
@@ -212,7 +212,7 @@ def build_convert_plan(
     """构造一次转换的完整计划：目标扩展名、是否经 ffmpeg、参数模板。
 
     返回 { media, preset, target_ext, via_ffmpeg, args }
-    - 小说 via_ffmpeg=False（纯文本处理）；
+    - 文本 via_ffmpeg=False（纯文本处理）；
     - 视频/图片 via_ffmpeg=True。
     """
     from app.core.errors import BadRequestError
@@ -238,7 +238,7 @@ def build_convert_plan(
 _SUPPORTED_TARGETS: dict[str, tuple[str, ...]] = {
     "video": ("mp4",),
     "image": ("jpg", "jpeg", "png"),
-    "novel": ("txt", "md"),
+    "text": ("txt", "md"),
 }
 
 

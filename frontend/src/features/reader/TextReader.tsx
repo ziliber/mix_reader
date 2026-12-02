@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { useContextMenu, type ContextMenuItem } from '@/components/ui/context-menu'
 import type { OnCreateCopy } from '@/features/copies/types'
 import { param } from '@/features/copies/types'
-import { useNovelText } from '@/features/library/queries'
+import { useTextContent } from '@/features/library/queries'
 
 interface Props {
   fileId: string
@@ -22,8 +22,8 @@ interface Props {
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-/** 小说正文：react-virtuoso 虚拟滚动（查看）+ 编辑模式（contenteditable 全文编辑）+ 选段副本。 */
-export function NovelReader({
+/** 文本正文：react-virtuoso 虚拟滚动（查看）+ 编辑模式（contenteditable 全文编辑）+ 选段副本。 */
+export function TextReader({
   fileId,
   isDocx,
   simplify,
@@ -52,7 +52,7 @@ export function NovelReader({
 
   const excerptText = copyParams ? param<string>(copyParams, 'text', '') : ''
   const isExcerpt = !!copyParams && excerptText.length > 0
-  const { data, isLoading, isError } = useNovelText(fileId, { simplify })
+  const { data, isLoading, isError } = useTextContent(fileId, { simplify })
   const paragraphs = isExcerpt ? excerptText.split('\n') : (data?.paragraphs ?? [])
 
   const captureSelection = () => {
@@ -87,7 +87,7 @@ export function NovelReader({
         sourceSha = ''
       }
       onCreateCopy({
-        kind: 'novel_excerpt',
+        kind: 'text_excerpt',
         defaultTitle: `选段 · ${text.slice(0, 12)}…`,
         params: {
           text,
@@ -146,7 +146,7 @@ export function NovelReader({
     const edited = editRef.current.innerText.trim()
     if (!edited) return
     onCreateCopy({
-      kind: 'novel_excerpt',
+      kind: 'text_excerpt',
       defaultTitle: '编辑副本',
       params: {
         text: edited,

@@ -20,7 +20,7 @@ from app.repositories import ai_repo
 from app.services import vector_store
 from app.services.ai_client import build_client
 from app.services.chunking import split_text
-from app.services.content import load_novel_text
+from app.services.content import load_text_content
 
 logger = structlog.get_logger()
 
@@ -45,8 +45,8 @@ async def _collect_units(session: AsyncSession, lib: Library, ic: IndexConfig) -
         for f in rows:
             if include_all or str(f.id) in scope_files:
                 try:
-                    novel = load_novel_text(lib, f, simplify=True)
-                    text = "\n".join(novel.paragraphs)
+                    text_content = load_text_content(lib, f, simplify=True)
+                    text = "\n".join(text_content.paragraphs)
                 except Exception as exc:  # 个别文件读取失败不阻断整批
                     logger.warning("index_skip_file", file=f.path, error=str(exc))
                     continue
@@ -66,7 +66,7 @@ async def _collect_units(session: AsyncSession, lib: Library, ic: IndexConfig) -
             await session.execute(
                 select(Copy).where(
                     Copy.orphaned.is_(False),
-                    Copy.kind.in_(("novel_excerpt", "novel_format")),
+                    Copy.kind.in_(("text_excerpt", "text_format")),
                 )
             )
         ).scalars().all()
