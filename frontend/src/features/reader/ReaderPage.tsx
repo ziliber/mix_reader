@@ -2,7 +2,7 @@ import * as React from 'react'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import {
   ArrowLeft, Bookmark, BookmarkCheck, Copy, ExternalLink, FileOutput, Languages,
-  Layers, MoreHorizontal, RotateCcw, RotateCw, Save, Scissors, Sparkles,
+  Layers, MoreHorizontal, RotateCcw, RotateCw, Scissors, Sparkles,
   Star, ZoomIn, ZoomOut,
 } from 'lucide-react'
 
@@ -387,13 +387,25 @@ function ImageToolbar({
       { label: '旋转 90°', icon: <RotateCw className="size-4" />, onSelect: edit.rotate },
       { label: '水平翻转', icon: <Scissors className="size-4" />, onSelect: edit.flip },
       { label: '复位', icon: <RotateCcw className="size-4" />, onSelect: edit.reset },
-      { label: '', separator: true },
-      { label: '保存为副本', icon: <Save className="size-4" />, onSelect: edit.save },
     ]
+  }
+  // 编辑（框选裁剪）态：专注“拖框选区 → 裁剪”的单一动作，隐藏缩放等与选区无关的工具。
+  if (edit.editing) {
+    return (
+      <div className="flex shrink-0 items-center gap-1.5">
+        <Button variant="ghost" size="sm" onClick={() => edit.setEditing(false)} title="退出裁剪模式" aria-label="取消裁剪">
+          取消
+        </Button>
+        <Button size="sm" onClick={edit.save} title="只保留裁剪框内的内容，保存为编辑副本" aria-label="裁剪">
+          <Scissors className="size-4" />
+          <span className="hidden sm:inline">裁剪</span>
+        </Button>
+      </div>
+    )
   }
   return (
     <div className="flex shrink-0 items-center gap-0.5">
-      {/* 核心缩放 + 裁剪切换（常显） */}
+      {/* 核心缩放（查看态可用，任意倍数） */}
       <Button variant="ghost" size="icon" onClick={edit.zoomOut} aria-label="缩小" title="缩小">
         <ZoomOut className="size-4" />
       </Button>
@@ -401,16 +413,11 @@ function ImageToolbar({
       <Button variant="ghost" size="icon" onClick={edit.zoomIn} aria-label="放大" title="放大">
         <ZoomIn className="size-4" />
       </Button>
-      <Button
-        variant={edit.editing ? 'default' : 'ghost'}
-        size="sm"
-        onClick={() => edit.setEditing(!edit.editing)}
-        aria-label="裁剪"
-        title="裁剪 / 退出裁剪"
-      >
+      <Button variant="default" size="sm" onClick={() => edit.setEditing(true)} aria-label="裁剪" title="框选裁剪">
         <Scissors className="size-4" />
+        <span className="hidden sm:inline">裁剪</span>
       </Button>
-      {/* 折叠：旋转 / 翻转 / 复位 / 保存 */}
+      {/* 折叠：旋转 / 翻转 / 复位 */}
       <Button
         variant="ghost"
         size="icon"

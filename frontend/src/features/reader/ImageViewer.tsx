@@ -1,6 +1,6 @@
 import * as React from 'react'
-import Cropper, { type Area } from 'react-easy-crop'
 
+import { FreeSelectCrop } from '@/features/reader/FreeSelectCrop'
 import { type OnCreateCopy, param } from '@/features/copies/types'
 import { contentUrl } from '@/lib/api'
 
@@ -82,21 +82,11 @@ export function ImageViewer({
     <div className="flex h-full flex-col bg-neutral-950 dark:bg-black">
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {!readonly && editing && edit ? (
-          <Cropper
-            image={contentUrl(fileId)}
-            crop={edit.crop}
-            zoom={edit.zoom}
-            rotation={edit.rotation}
-            transform={edit.flipH ? 'scaleX(-1)' : undefined}
-            onCropChange={edit.setCrop}
-            onZoomChange={(z) => edit.setZoom(z)}
-            onRotationChange={(r) => edit.setRotation(r)}
-            onCropComplete={(percent: Area, pixels: Area) => {
-              edit.setCropPercent(percent)
-              edit.setCropPixels(pixels)
-            }}
-            initialCroppedAreaPercentages={inherited as Area | undefined}
-            showGrid
+          <FreeSelectCrop
+            src={contentUrl(fileId)}
+            initialCrop={inherited}
+            onCropChange={(a) => edit.setCropPercent(a)}
+            onCropComplete={(a) => edit.setCropPercent(a)}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center overflow-hidden">
@@ -124,13 +114,23 @@ export function useImageEdit(
   onCreateCopy?: OnCreateCopy,
   copyParams?: Record<string, unknown>,
 ): ImageEditState {
-  const [editing, setEditing] = React.useState(false)
+  const [editing, _setEditing] = React.useState(false)
   const [crop, setCrop] = React.useState({ x: 0, y: 0 })
   const [zoom, setZoom] = React.useState(1)
   const [rotation, setRotation] = React.useState(0)
   const [flipH, setFlipH] = React.useState(false)
   const [cropPercent, setCropPercent] = React.useState<CropArea | null>(null)
   const [cropPixels, setCropPixels] = React.useState<CropArea | null>(null)
+
+  // 进入编辑态（框选裁剪）时重置旋转/翻转，保证框选基于原图方向、保存副本只含裁剪。
+  const setEditing = React.useCallback((v: boolean) => {
+    if (v) {
+      setRotation(0)
+      setFlipH(false)
+      setCrop({ x: 0, y: 0 })
+    }
+    _setEditing(v)
+  }, [])
 
   const inherited = copyParams
     ? param<CropArea | undefined>(copyParams, 'crop', undefined)
