@@ -3,9 +3,12 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import {
   filesApi,
   librariesApi,
+  tasksApi,
   type FileQuery,
   type FileUpdate,
   type LibraryIn,
+  type TaskItem,
+  type TaskStatus,
 } from '@/lib/api'
 
 export function useLibraries() {
@@ -32,10 +35,40 @@ export function useSyncLibrary() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => librariesApi.sync(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['libraries'] })
-      qc.invalidateQueries({ queryKey: ['files'] })
+    onSuccess: (_data, id) => {
+      // 同步是异步任务，立即重新拉取同步状态让进度条出现，并由轮询驱动持续更新
+      qc.invalidateQueries({ queryKey: ['files', 'sync-status', id] })
     },
+  })
+}
+
+/** 任务进行中状态（可被暂停/取消）。 */
+export const ACTIVE_TASK_STATUSES: TaskStatus[] = [
+  'queued',
+  'running',
+  'pausing',
+  'cancelling',
+]
+
+/** 该库最近一次同步任务及其实时状态（轮询驱动，点击「同步」后进度实时更新）。 */
+export function useLibrarySyncStatus(libraryId: string) {
+  return useQuery({
+    queryKey: ['files', 'sync-status', libraryId],
+    queryFn: async () => {
+      const res = await tasksApi.list({ type: 'scan_library', limit: 50 })
+      const items = (res.items ?? []).filter(
+        (t) => String(t.payload?.library_id) === libraryId,
+      )
+      items.sort((a, b) => b.created_at.localeCompare(a.created_at))
+      return { latest: items[0] ?? null }
+    },
+    // 仅在有进行中的同步任务时轮询；无任务则不打扰
+    refetchInterval: (query) => {
+      const latest = query.state.data?.latest as TaskItem | null | undefined
+      if (latest && ACTIVE_TASK_STATUSES.includes(latest.status)) return 1500
+      return false
+    },
+    staleTime: 1000,
   })
 }
 

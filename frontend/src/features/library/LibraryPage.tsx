@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
@@ -12,9 +13,11 @@ import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Tabs } from '@/components/ui/tabs'
 import {
+  ACTIVE_TASK_STATUSES,
   useDeleteFile,
   useInfiniteFiles,
   useLibrary,
+  useLibrarySyncStatus,
   useSyncLibrary,
   useUpdateFile,
 } from '@/features/library/queries'
@@ -25,7 +28,7 @@ import { ConvertDialog } from '@/features/convert/ConvertDialog'
 import { CollectionPickerDialog } from '@/features/organization/CollectionPickerDialog'
 import { TagManageDialog } from '@/features/organization/TagManageDialog'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { contentUrl, type FileItem } from '@/lib/api'
+import type { FileItem } from '@/lib/api'
 import { defaultReaderSearch } from '@/lib/search'
 import { formatSize, MEDIA_LABELS, MEDIA_TABS, cn } from '@/lib/utils'
 
@@ -41,8 +44,14 @@ export function LibraryPage() {
   const { libraryId } = useParams({ from: '/library/$libraryId' })
   const search = useSearch({ from: '/library/$libraryId' })
   const navigate = useNavigate({ from: '/library/$libraryId' })
+  const queryClient = useQueryClient()
   const { data: library } = useLibrary(libraryId)
   const syncLib = useSyncLibrary()
+  // 同步为异步任务：轮询该库最新的 scan_library 任务，实时展示进度与完成提示
+  const { data: syncStatus } = useLibrarySyncStatus(libraryId)
+  const syncTask = syncStatus?.latest ?? null
+  const syncActive = !!syncTask && ACTIVE_TASK_STATUSES.includes(syncTask.status)
+  const [syncDoneHint, setSyncDoneHint] = React.useState<string | null>(null)
   const update = useUpdateFile()
   const remove = useDeleteFile()
   const [keyword, setKeyword] = React.useState(search.q)
@@ -57,6 +66,28 @@ export function LibraryPage() {
   const [descText, setDescText] = React.useState('')
   const [renameText, setRenameText] = React.useState('')
   const [physical, setPhysical] = React.useState(false)
+
+  // 同步任务进入终态（完成/失败）时：刷新列表与库信息，并显示轻提示几秒后自动消失。
+  // 用 ref 记录上次已处理的任务 id+状态，避免同一终态被轮询重复触发。
+  const handledTaskRef = React.useRef<string | null>(null)
+  React.useEffect(() => {
+    if (!syncTask) return
+    const isActive = ACTIVE_TASK_STATUSES.includes(syncTask.status)
+    const handled = `${syncTask.id}:${syncTask.status}`
+    if (isActive || handledTaskRef.current === handled) return
+    handledTaskRef.current = handled
+    if (syncTask.status === 'succeeded') {
+      setSyncDoneHint('同步完成')
+      void queryClient.invalidateQueries({ queryKey: ['files'] })
+      void queryClient.invalidateQueries({ queryKey: ['libraries'] })
+    } else if (syncTask.status === 'failed') {
+      setSyncDoneHint('同步失败，请查看任务中心')
+    } else if (syncTask.status === 'cancelled') {
+      setSyncDoneHint('已取消同步')
+    }
+    const t = setTimeout(() => setSyncDoneHint(null), 4000)
+    return () => clearTimeout(t)
+  }, [syncTask, queryClient])
 
   // 防抖后的关键字同步进 URL（P5）
   React.useEffect(() => {
@@ -131,15 +162,36 @@ export function LibraryPage() {
             {library?.name ?? '阅读库'}
             <span className="ml-2 text-xs font-normal text-muted-foreground">{total} 个文件</span>
           </h1>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => syncLib.mutate(libraryId)}
-            disabled={syncLib.isPending}
-          >
-            <RefreshCw className={cn('size-4', syncLib.isPending && 'animate-spin')} />
-            <span className="hidden sm:inline">同步</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => syncLib.mutate(libraryId)}
+              disabled={syncLib.isPending}
+              title="扫描阅读库目录，同步新增/变更文件"
+            >
+              <RefreshCw className={cn('size-4', (syncLib.isPending || syncActive) && 'animate-spin')} />
+              <span className="hidden sm:inline">同步</span>
+            </Button>
+            {syncActive && (
+              <span className="flex h-8 w-40 items-center gap-2 rounded-md border border-input bg-background px-2" title={syncTask?.stage ?? '正在同步'}>
+                <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-secondary">
+                  <span
+                    className="absolute inset-y-0 left-0 rounded-full bg-blue-500 transition-all"
+                    style={{ width: `${Math.min(100, syncTask?.progress ?? 0)}%` }}
+                  />
+                </span>
+                <span className="w-8 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+                  {Math.round(syncTask?.progress ?? 0)}%
+                </span>
+              </span>
+            )}
+            {syncDoneHint && (
+              <span className="h-8 rounded-md border px-2 text-xs leading-8 text-muted-foreground">
+                {syncDoneHint}
+              </span>
+            )}
+          </div>
           <IndexConfigSection libraryId={libraryId} />
           <Button variant="outline" size="sm" onClick={() => setEnhanceOpen(true)}>
             <Sparkles className="size-4" /> 批量AI
@@ -376,14 +428,6 @@ function FileRow({
       <span className="hidden w-20 shrink-0 text-right text-xs text-muted-foreground md:block">
         {formatSize(f.size)}
       </span>
-      {f.media_type === 'image' || f.media_type === 'animation' ? (
-        <img
-          src={contentUrl(f.id)}
-          alt=""
-          loading="lazy"
-          className="hidden size-9 shrink-0 rounded object-cover md:block"
-        />
-      ) : null}
     </div>
   )
 }

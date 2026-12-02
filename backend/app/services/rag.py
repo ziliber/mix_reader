@@ -82,7 +82,7 @@ async def ask_novel(
         lib = await session.get(Library, lib_id)
         if file.media_type != "novel":
             raise BadRequestError("只有小说支持提问")
-        text = load_novel_text(lib, file, simplify=True).text
+        text = "\n".join(load_novel_text(lib, file, simplify=True).paragraphs)
         # 简化窗口判断：超 20000 字符走检索（有索引则召回，无则截断）
         if len(text) > 20000:
             try:

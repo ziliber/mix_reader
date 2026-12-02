@@ -9,6 +9,32 @@ import { contentUrl } from '@/lib/api'
 
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3]
 
+// 倍速可调范围（0.1 步进）
+const MIN_RATE = 0.1
+const MAX_RATE = 4
+const round10 = (n: number) => Math.round(n * 10) / 10
+
+// ---------- 视频快捷键（PotPlayer 风格）----------
+// C 加速 +0.1 / Z 减速 -0.1 / X 恢复 1.0
+// [ 设置循环开始（再按取消） / ] 设置循环结尾（再按取消）
+// 使用 window 级监听 + “最后激活的播放器”路由，避开 video.js 焦点层级，
+// 且分屏多视频时也只响应最近点击的那个。
+type VideoKeyHandler = { current: (e: KeyboardEvent) => void }
+let activeVideoKeyHandler: React.RefObject<VideoKeyHandler> | null = null
+function setActiveVideoHandler(h: React.RefObject<VideoKeyHandler> | null) {
+  activeVideoKeyHandler = h
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', (e) => {
+    const t = e.target as HTMLElement | null
+    // 输入类元素内不响应快捷键，避免打字时误触发
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) {
+      return
+    }
+    activeVideoKeyHandler?.current?.current(e)
+  })
+}
+
 export interface VideoEditParams {
   ab?: AbLoop
   playback_rate?: number
@@ -51,6 +77,58 @@ export function VideoPlayer({
   const [crop, setCrop] = React.useState<{ x: number; y: number; width: number; height: number }>(
     { x: 0, y: 0, width: 1, height: 1 },
   )
+
+  // ---------- 视频快捷键（C/Z/X 倍速，[/] 循环区间，PotPlayer 风格）----------
+  // 通过 stable ref 对象路由，避免 stale 闭包；window 级监听 + “最后激活的播放器”，
+  // 分屏多视频时只响应最近点击的那个。
+  const currentRef = React.useRef(current)
+  currentRef.current = current
+  const keyHandlerRef = React.useRef<VideoKeyHandler>({ current: () => {} })
+  keyHandlerRef.current.current = (e: KeyboardEvent) => {
+    if (readonly) return
+    const key = e.key
+    if (key === 'c' || key === 'C') {
+      e.preventDefault()
+      onRateChange(round10(Math.min(MAX_RATE, rate + 0.1)))
+      return
+    }
+    if (key === 'z' || key === 'Z') {
+      e.preventDefault()
+      onRateChange(round10(Math.max(MIN_RATE, rate - 0.1)))
+      return
+    }
+    if (key === 'x' || key === 'X') {
+      e.preventDefault()
+      onRateChange(1)
+      return
+    }
+    const cur = currentRef.current
+    if (key === '[') {
+      e.preventDefault()
+      // 再按一次（当前位置≈已设开始点）则取消开始点，否则设为开始点
+      if (ab.a > 0 && Math.abs(cur - ab.a) < 0.5) {
+        setAb((v) => ({ ...v, a: 0, enabled: false }))
+      } else {
+        setAb((v) => ({ a: round10(cur), b: v.b, enabled: v.b > cur }))
+      }
+      return
+    }
+    if (key === ']') {
+      e.preventDefault()
+      // 再按一次（当前位置≈已设结尾点）则取消结尾点，否则设为结尾点
+      if (ab.b > 0 && Math.abs(cur - ab.b) < 0.5) {
+        setAb((v) => ({ ...v, b: 0, enabled: false }))
+      } else {
+        setAb((v) => ({ a: v.a, b: round10(cur), enabled: v.a < cur }))
+      }
+    }
+  }
+
+  const handleActivate = () => setActiveVideoHandler(keyHandlerRef)
+  const handleDeactivate = () => {
+    if (activeVideoKeyHandler === keyHandlerRef) setActiveVideoHandler(null)
+  }
+  React.useEffect(() => () => handleDeactivate(), [])
 
   const effectiveRate = readonly
     ? param<number>(copyParams ?? {}, 'playback_rate', rate)
@@ -121,6 +199,8 @@ export function VideoPlayer({
             playsInline
             muted={effectiveMuted}
             preload="metadata"
+            tabIndex={0}
+            onPointerDown={handleActivate}
             className="max-h-full max-w-full"
             onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
             onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
@@ -152,9 +232,15 @@ export function VideoPlayer({
           <div className="flex items-center gap-1">
             <span className="text-neutral-400">倍速</span>
             <select value={effectiveRate} disabled={readonly} onChange={(e) => onRateChange(Number(e.target.value))} className="h-7 rounded border border-white/20 bg-neutral-800 px-1.5 text-xs text-neutral-100 disabled:opacity-60">
+              {!RATES.includes(effectiveRate) && <option value={effectiveRate}>{effectiveRate}×</option>}
               {RATES.map((r) => <option key={r} value={r}>{r}×</option>)}
             </select>
           </div>
+          {!readonly && (
+            <span className="text-neutral-500" title="C 加速 / Z 减速 / X 原速；[ 循环开始 / ] 循环结尾（再按取消）">
+              快捷键 C/Z/X · [/]
+            </span>
+          )}
 
           {!readonly && onCreateCopy ? (
             <>
