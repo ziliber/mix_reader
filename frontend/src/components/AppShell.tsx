@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Link, Outlet, useRouterState } from '@tanstack/react-router'
+import { Link, Outlet } from '@tanstack/react-router'
 import { Columns3, Bookmark, BookOpen, Bot, BrainCircuit, FileSearch, HelpCircle, Library, ListChecks, LogOut, Menu, Moon, Settings, Star, Sun, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -15,16 +15,9 @@ export function AppShell() {
   const { sidebarOpen, toggleSidebar, setSidebar, theme, setTheme } = useUIStore()
   const { authed } = useAuthState()
   const narrow = useIsNarrow()
-  const pathname = useRouterState({ select: (s) => s.location.pathname })
 
   React.useEffect(() => applyTheme(theme), [theme])
-  React.useEffect(() => {
-    if (narrow) setSidebar(false)
-  }, [narrow, setSidebar])
-  // 路由切换后移动端自动收起菜单
-  React.useEffect(() => {
-    if (narrow) setSidebar(false)
-  }, [pathname, narrow, setSidebar])
+  // 菜单折叠状态由 store 持久化记忆，这里不做任何重置，避免路由切换/窄屏时被清掉。
 
   const nextTheme = theme === 'dark' ? 'light' : 'dark'
 
