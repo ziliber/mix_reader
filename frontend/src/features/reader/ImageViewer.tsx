@@ -1,63 +1,67 @@
 import * as React from 'react'
 import Cropper, { type Area } from 'react-easy-crop'
-import { Copy, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
 import { type OnCreateCopy, param } from '@/features/copies/types'
 import { contentUrl } from '@/lib/api'
 
 /** crop 使用 react-easy-crop 原生单位：0–100 百分比，可由 initialCroppedAreaPercentages 原样恢复。 */
-type CropArea = { x: number; y: number; width: number; height: number }
+export type CropArea = { x: number; y: number; width: number; height: number }
 
-/** 图片 / 动图：react-easy-crop 裁剪 / 旋转 / 缩放，改动只产出副本参数，不动原文件。
- *  传入 copyParams 时按副本参数只读渲染（CSS 呈现裁剪框，不落盘）。 */
+/** 图片编辑状态全部提升到父级（ReaderPage），标题栏工具条直接操作，ImageViewer 内不放任何悬浮层，避免遮挡图片。 */
+export interface ImageEditState {
+  editing: boolean
+  setEditing: (v: boolean) => void
+  crop: { x: number; y: number }
+  setCrop: (c: { x: number; y: number }) => void
+  zoom: number
+  setZoom: (z: number | ((prev: number) => number)) => void
+  rotation: number
+  setRotation: (r: number | ((prev: number) => number)) => void
+  flipH: boolean
+  setFlipH: (v: boolean) => void
+  cropPercent: CropArea | null
+  setCropPercent: (a: CropArea | null) => void
+  cropPixels: CropArea | null
+  setCropPixels: (a: CropArea | null) => void
+  zoomIn: () => void
+  zoomOut: () => void
+  rotate: () => void
+  flip: () => void
+  reset: () => void
+  save: () => void
+}
+
+/**
+ * 图片 / 动图渲染组件（受控）。
+ * - 仅渲染内容：查看态渲染纯图（可缩放/旋转），编辑态渲染 Cropper（可缩放/裁剪）。
+ * - 编辑工具（缩放/旋转/翻转/复位/保存副本）由父级渲染在阅读器标题栏右侧，此处不放悬浮层，避免遮挡图片。
+ * - 缩放不设上限（任意放大）。
+ * - 传入 copyParams 时按副本参数只读渲染（CSS 呈现裁剪框，不落盘）。
+ */
 export function ImageViewer({
   fileId,
   name,
-  onCreateCopy,
+  edit,
   copyParams,
 }: {
   fileId: string
   name: string
-  onCreateCopy?: OnCreateCopy
+  edit?: ImageEditState
   copyParams?: Record<string, unknown>
 }) {
   const readonly = !!copyParams
   const inherited = copyParams
     ? param<CropArea | undefined>(copyParams, 'crop', undefined)
     : undefined
-  const [crop, setCrop] = React.useState({ x: 0, y: 0 })
-  const [zoom, setZoom] = React.useState(1)
-  const [rotation, setRotation] = React.useState(0)
-  const [flipH, setFlipH] = React.useState(false)
-  const [cropPercent, setCropPercent] = React.useState<CropArea | null>(null)
-  const [cropPixels, setCropPixels] = React.useState<CropArea | null>(null)
+  // 若未提供受控状态（如只读动画/副本），从 copyParams 取只读展示参数。
+  const cp = copyParams ?? {}
+  const rotation = edit?.rotation ?? param<number>(cp, 'rotation', 0)
+  const flipH = edit?.flipH ?? param<boolean>(cp, 'flip_h', false)
+  const zoom = edit?.zoom ?? param<number>(cp, 'zoom', 1)
+  const area = edit?.cropPercent ?? inherited
+  const editing = edit?.editing ?? false
 
-  React.useEffect(() => {
-    if (!copyParams) return
-    setRotation(param<number>(copyParams, 'rotation', 0))
-    setZoom(param<number>(copyParams, 'zoom', 1))
-    setFlipH(param<boolean>(copyParams, 'flip_h', false))
-    if (inherited) setCropPercent(inherited)
-  }, [copyParams, inherited])
-
-  const save = () => {
-    if (!onCreateCopy) return
-    onCreateCopy({
-      kind: 'image_edit',
-      defaultTitle: `图片编辑 · ${name}`,
-      params: {
-        crop: cropPercent ?? inherited ?? { x: 0, y: 0, width: 100, height: 100 },
-        rotation,
-        zoom,
-        flip_h: flipH,
-        cropped_pixels: cropPixels,
-      },
-    })
-  }
-
-  const area = cropPercent ?? inherited
-  // 只读渲染：按百分比裁剪框，用缩放 + 位移把裁剪区域放大到容器。
+  // 只读副本：按裁剪框 CSS 放大呈现；查看态用统一 transform。
   const readonlyStyle: React.CSSProperties = readonly && area
     ? {
         transform: `scale(${100 / area.width}) translate(${-area.x}%, ${-area.y}%) rotate(${rotation}deg) scaleX(${flipH ? -1 : 1})`,
@@ -67,48 +71,43 @@ export function ImageViewer({
       ? { transform: `rotate(${rotation}deg) scale(${zoom}) scaleX(${flipH ? -1 : 1})` }
       : {}
 
-  return (
-    <div className="relative flex h-full flex-col bg-neutral-950 dark:bg-black">
-      {!readonly && onCreateCopy && (
-        <div className="absolute left-1/2 top-2 z-10 flex flex-wrap items-center justify-center gap-1 rounded-md border bg-background/90 p-1 shadow backdrop-blur">
-          <Button variant="ghost" size="icon" onClick={() => setZoom((z) => Math.max(1, +(z - 0.2).toFixed(2)))} aria-label="缩小"><ZoomOut className="size-4" /></Button>
-          <span className="w-12 text-center text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
-          <Button variant="ghost" size="icon" onClick={() => setZoom((z) => Math.min(4, +(z + 0.2).toFixed(2)))} aria-label="放大"><ZoomIn className="size-4" /></Button>
-          <Button variant="ghost" size="icon" onClick={() => setRotation((r) => (r + 90) % 360)} aria-label="旋转"><RotateCw className="size-4" /></Button>
-          <Button variant="ghost" size="icon" onClick={() => setFlipH((v) => !v)} aria-label="水平翻转">⇋</Button>
-          <Button variant="ghost" size="icon" onClick={() => { setCrop({ x: 0, y: 0 }); setZoom(1); setRotation(0); setFlipH(false); setCropPercent(null) }} aria-label="复位"><RotateCcw className="size-4" /></Button>
-          <Button size="sm" onClick={save}><Copy className="size-4" /> 保存为副本</Button>
-        </div>
-      )}
+  // 非副本：查看/编辑统一用 object-contain 缩放（任意倍数）。
+  const viewStyle: React.CSSProperties = readonly
+    ? readonlyStyle
+    : {
+        transform: `rotate(${rotation}deg) scale(${zoom}) scaleX(${flipH ? -1 : 1})`,
+      }
 
-      <div className="relative min-h-0 flex-1">
-        {readonly ? (
-          <div className="h-full w-full overflow-hidden">
-            <img
-              src={contentUrl(fileId)}
-              alt={name}
-              draggable={false}
-              className="h-full w-full select-none object-contain"
-              style={readonlyStyle}
-            />
-          </div>
-        ) : (
+  return (
+    <div className="flex h-full flex-col bg-neutral-950 dark:bg-black">
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        {!readonly && editing && edit ? (
           <Cropper
             image={contentUrl(fileId)}
-            crop={crop}
-            zoom={zoom}
-            rotation={rotation}
-            transform={flipH ? 'scaleX(-1)' : undefined}
-            onCropChange={setCrop}
-            onZoomChange={setZoom}
-            onRotationChange={setRotation}
+            crop={edit.crop}
+            zoom={edit.zoom}
+            rotation={edit.rotation}
+            transform={edit.flipH ? 'scaleX(-1)' : undefined}
+            onCropChange={edit.setCrop}
+            onZoomChange={(z) => edit.setZoom(z)}
+            onRotationChange={(r) => edit.setRotation(r)}
             onCropComplete={(percent: Area, pixels: Area) => {
-              setCropPercent(percent)
-              setCropPixels(pixels)
+              edit.setCropPercent(percent)
+              edit.setCropPixels(pixels)
             }}
             initialCroppedAreaPercentages={inherited as Area | undefined}
             showGrid
           />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center overflow-hidden">
+            <img
+              src={contentUrl(fileId)}
+              alt={name}
+              draggable={false}
+              className="max-h-[95%] max-w-[95%] select-none object-contain"
+              style={viewStyle}
+            />
+          </div>
         )}
       </div>
       {readonly && (
@@ -118,4 +117,76 @@ export function ImageViewer({
       )}
     </div>
   )
+}
+
+/** 图片编辑状态钩子：供 ReaderPage 持有并传给 ImageViewer，工具条按钮回调这些 setter。 */
+export function useImageEdit(
+  onCreateCopy?: OnCreateCopy,
+  copyParams?: Record<string, unknown>,
+): ImageEditState {
+  const [editing, setEditing] = React.useState(false)
+  const [crop, setCrop] = React.useState({ x: 0, y: 0 })
+  const [zoom, setZoom] = React.useState(1)
+  const [rotation, setRotation] = React.useState(0)
+  const [flipH, setFlipH] = React.useState(false)
+  const [cropPercent, setCropPercent] = React.useState<CropArea | null>(null)
+  const [cropPixels, setCropPixels] = React.useState<CropArea | null>(null)
+
+  const inherited = copyParams
+    ? param<CropArea | undefined>(copyParams, 'crop', undefined)
+    : undefined
+
+  // 切换到副本参数时同步
+  React.useEffect(() => {
+    if (!copyParams) return
+    setRotation(param<number>(copyParams, 'rotation', 0))
+    setZoom(param<number>(copyParams, 'zoom', 1))
+    setFlipH(param<boolean>(copyParams, 'flip_h', false))
+  }, [copyParams])
+
+  const save = () => {
+    if (!onCreateCopy) return
+    const effCrop = cropPercent ?? inherited ?? { x: 0, y: 0, width: 100, height: 100 }
+    onCreateCopy({
+      kind: 'image_edit',
+      defaultTitle: '图片编辑',
+      params: {
+        crop: effCrop,
+        rotation,
+        zoom,
+        flip_h: flipH,
+        cropped_pixels: cropPixels,
+      },
+    })
+  }
+
+  return {
+    editing,
+    setEditing,
+    crop,
+    setCrop,
+    zoom,
+    setZoom,
+    rotation,
+    setRotation,
+    flipH,
+    setFlipH,
+    cropPercent,
+    setCropPercent,
+    cropPixels,
+    setCropPixels,
+    zoomIn: () => setZoom((v) => +(v + 0.2).toFixed(2)),
+    zoomOut: () => setZoom((v) => +Math.max(0.1, v - 0.2).toFixed(2)),
+    rotate: () => setRotation((r) => (r + 90) % 360),
+    flip: () => setFlipH((v) => !v),
+    reset: () => {
+      setCrop({ x: 0, y: 0 })
+      setZoom(1)
+      setRotation(0)
+      setFlipH(false)
+      setCropPercent(null)
+      setCropPixels(null)
+    },
+    save,
+  }
 }

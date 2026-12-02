@@ -2,7 +2,8 @@ import * as React from 'react'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import {
   ArrowLeft, Bookmark, BookmarkCheck, Copy, ExternalLink, FileOutput, Languages,
-  Layers, MoreHorizontal, Sparkles, Star,
+  Layers, MoreHorizontal, RotateCcw, RotateCw, Save, Scissors, Sparkles,
+  Star, ZoomIn, ZoomOut,
 } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
@@ -19,7 +20,7 @@ import { ConvertDialog } from '@/features/convert/ConvertDialog'
 import { useAddHistory } from '@/features/organization/queries'
 import { TagManageDialog } from '@/features/organization/TagManageDialog'
 import { AskPanel } from '@/features/ai/AskPanel'
-import { ImageViewer } from '@/features/reader/ImageViewer'
+import { ImageViewer, useImageEdit, type ImageEditState } from '@/features/reader/ImageViewer'
 import { NovelReader } from '@/features/reader/NovelReader'
 import { VideoPlayer } from '@/features/reader/VideoPlayer'
 import { useIsNarrow } from '@/hooks/useMediaQuery'
@@ -90,6 +91,19 @@ export function ReaderPage() {
       defaultTitle: `${parent.title} · 副本`,
     })
 
+  // 图片编辑状态（受控，工具条在标题栏右侧）——仅对原件（非副本）启用。
+  const imgEdit = useImageEdit(requestCreate, copyParams)
+
+  // 若从右键“编辑图片”进入（URL ?edit=1），自动进入裁剪模式（仅首次）。
+  const editBootRef = React.useRef(false)
+  React.useEffect(() => {
+    if (editBootRef.current) return
+    if (search.edit === '1' && file && file.media_type === 'image' && !activeCopyId) {
+      imgEdit.setEditing(true)
+      editBootRef.current = true
+    }
+  }, [search.edit, file, activeCopyId, imgEdit])
+
   const onContextMenu = (e: React.MouseEvent) => {
     if (!file) return
     const items: ContextMenuItem[] = [
@@ -134,6 +148,13 @@ export function ReaderPage() {
           ? setSearch({ copyId: '' })
           : setSidebarOpen(true),
       },
+      ...(file.media_type === 'image' && !activeCopyId
+        ? [{
+            label: '编辑图片（裁剪 / 缩放）',
+            icon: <Scissors className="size-4" />,
+            onSelect: () => imgEdit.setEditing(true),
+          } as ContextMenuItem]
+        : []),
       ...(['video', 'image', 'novel'].includes(file.media_type)
         ? [{
             label: '格式转换…',
@@ -210,6 +231,9 @@ export function ReaderPage() {
               <Sparkles className="size-4" />
             </Button>
           )}
+          {file.media_type === 'image' && !activeCopyId && (
+            <ImageToolbar edit={imgEdit} openMenu={open} />
+          )}
         </div>
 
         {/* 内容区 */}
@@ -227,6 +251,7 @@ export function ReaderPage() {
             copyParams={copyParams}
             copyParamsKey={activeCopyId}
             onSelectionChange={setAskSelection}
+            imageEdit={imgEdit}
           />
         </div>
 
@@ -293,7 +318,7 @@ export function ReaderPage() {
 
 function ReaderBody({
   file, simplify, initialIndex, onIndexChange, rate, muted, onRateChange, onMutedChange,
-  onCreateCopy, copyParams, copyParamsKey, onSelectionChange,
+  onCreateCopy, copyParams, copyParamsKey, onSelectionChange, imageEdit,
 }: {
   file: FileItem
   simplify: boolean
@@ -307,6 +332,7 @@ function ReaderBody({
   copyParams?: Record<string, unknown>
   copyParamsKey: string
   onSelectionChange: (text: string) => void
+  imageEdit: ImageEditState
 }) {
   const common = { onCreateCopy, copyParams }
   switch (file.media_type) {
@@ -324,7 +350,7 @@ function ReaderBody({
         />
       )
     case 'image':
-      return <ImageViewer key={copyParamsKey} fileId={file.id} name={file.name} {...common} />
+      return <ImageViewer key={copyParamsKey} fileId={file.id} name={file.name} edit={imageEdit} copyParams={copyParams} />
     case 'animation':
       // 需求：动图暂不提供修改能力（只读查看，不产出编辑副本）。
       return <ImageViewer key={copyParamsKey} fileId={file.id} name={file.name} copyParams={copyParams} />
@@ -344,4 +370,56 @@ function ReaderBody({
 
 function Hint({ children }: { children: React.ReactNode }) {
   return <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{children}</div>
+}
+
+/** 图片编辑工具条（原件查看/编辑态）：放标题栏右侧，核心缩放常显，旋转/翻转/复位/保存折叠到“⋯”。
+ *  缩放不设上限（任意倍数）。点击“裁剪”进入/退出剪裁模式。 */
+function ImageToolbar({
+  edit,
+  openMenu,
+}: {
+  edit: ImageEditState
+  openMenu: (e: React.MouseEvent, items: ContextMenuItem[]) => void
+}) {
+  const menuItems = (e: React.MouseEvent): ContextMenuItem[] => {
+    e.preventDefault()
+    return [
+      { label: '旋转 90°', icon: <RotateCw className="size-4" />, onSelect: edit.rotate },
+      { label: '水平翻转', icon: <Scissors className="size-4" />, onSelect: edit.flip },
+      { label: '复位', icon: <RotateCcw className="size-4" />, onSelect: edit.reset },
+      { label: '', separator: true },
+      { label: '保存为副本', icon: <Save className="size-4" />, onSelect: edit.save },
+    ]
+  }
+  return (
+    <div className="flex shrink-0 items-center gap-0.5">
+      {/* 核心缩放 + 裁剪切换（常显） */}
+      <Button variant="ghost" size="icon" onClick={edit.zoomOut} aria-label="缩小" title="缩小">
+        <ZoomOut className="size-4" />
+      </Button>
+      <span className="w-11 text-center text-xs tabular-nums">{Math.round(edit.zoom * 100)}%</span>
+      <Button variant="ghost" size="icon" onClick={edit.zoomIn} aria-label="放大" title="放大">
+        <ZoomIn className="size-4" />
+      </Button>
+      <Button
+        variant={edit.editing ? 'default' : 'ghost'}
+        size="sm"
+        onClick={() => edit.setEditing(!edit.editing)}
+        aria-label="裁剪"
+        title="裁剪 / 退出裁剪"
+      >
+        <Scissors className="size-4" />
+      </Button>
+      {/* 折叠：旋转 / 翻转 / 复位 / 保存 */}
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="更多图片操作"
+        title="更多操作"
+        onClick={(e) => openMenu(e, menuItems(e))}
+      >
+        <MoreHorizontal className="size-4" />
+      </Button>
+    </div>
+  )
 }

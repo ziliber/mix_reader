@@ -89,6 +89,20 @@ export function useFileContextMenu(opts: Options = {}) {
               } as ContextMenuItem,
             ]
           : []),
+        ...(f.media_type === 'image'
+          ? [
+              {
+                label: '编辑图片（裁剪 / 缩放）',
+                icon: <Scissors className="size-4" />,
+                onSelect: () =>
+                  void navigate({
+                    to: '/reader/$fileId',
+                    params: { fileId: f.id },
+                    search: { ...defaultReaderSearch, edit: '1' },
+                  }),
+              } as ContextMenuItem,
+            ]
+          : []),
         ...(['video', 'image', 'novel'].includes(f.media_type)
           ? [
               {

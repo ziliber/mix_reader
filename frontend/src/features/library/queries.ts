@@ -31,6 +31,14 @@ export function useCreateLibrary() {
   })
 }
 
+export function useDeleteLibrary() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => librariesApi.remove(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['libraries'] }),
+  })
+}
+
 export function useSyncLibrary() {
   const qc = useQueryClient()
   return useMutation({

@@ -148,6 +148,20 @@ async def _convert_media(
     src_abs = _fs_join(lib, f.path)
     out_abs = _fs_join(lib, out_rel)
 
+    # 源文件存在性前置检查（尤其 local：若库根目录未挂载/文件缺失，ffmpeg 只会报晦涩的
+    # "No such file"。这里直接给可读错误，避免用户排查无头绪）
+    try:
+        exists = await asyncio.to_thread(fs.exists, src_abs)
+    except Exception as exc:  # noqa: BLE001 - 探测失败可能是协议/权限问题
+        raise BadRequestError(
+            f"无法访问源文件（{src_abs}）：{exc}。请确认阅读库根目录是否已正确挂载。"
+        ) from exc
+    if not exists:
+        raise BadRequestError(
+            f"找不到源文件：{src_abs}。该文件在磁盘上不存在（可能已被删除，"
+            "或阅读库根目录未挂载到容器）。请先同步阅读库或检查挂载配置。"
+        )
+
     # 判断是否需要本地中间目录（smb/webdav 无法直接喂给 ffmpeg）
     need_local = lib.protocol != "local"
     import tempfile

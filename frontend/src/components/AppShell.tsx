@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
-import { Columns3, Bookmark, BookOpen, Bot, HelpCircle, ListChecks, LogOut, Menu, Moon, Settings, Star, Sun, X } from 'lucide-react'
+import { Columns3, Bookmark, BookOpen, Bot, HelpCircle, Library, ListChecks, LogOut, Menu, Moon, Settings, Star, Sun, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { ContextMenuProvider } from '@/components/ui/context-menu'
@@ -85,10 +85,10 @@ export function AppShell() {
             <nav className="flex flex-col gap-1 p-3 text-sm">
               <Link
                 to="/"
-                className="rounded-md px-3 py-2 hover:bg-accent"
+                className="flex items-center gap-2 rounded-md px-3 py-2 hover:bg-accent"
                 onClick={() => narrow && setSidebar(false)}
               >
-                阅读库
+                <Library className="size-4" /> 阅读库
               </Link>
               <Link
                 to="/split"

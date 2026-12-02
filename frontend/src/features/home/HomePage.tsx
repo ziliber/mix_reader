@@ -1,13 +1,14 @@
 import * as React from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { FolderOpen, FolderSearch, HardDrive, Plus, RefreshCw, Server } from 'lucide-react'
+import { FolderOpen, FolderSearch, HardDrive, Plus, RefreshCw, Server, Trash2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { useCreateLibrary, useLibraries, useSyncLibrary } from '@/features/library/queries'
+import { useCreateLibrary, useDeleteLibrary, useLibraries, useSyncLibrary } from '@/features/library/queries'
 import { DirBrowserDialog } from '@/features/home/DirBrowserDialog'
+import type { Library } from '@/lib/api'
 import { defaultLibrarySearch } from '@/lib/search'
 import { cn } from '@/lib/utils'
 
@@ -20,6 +21,7 @@ const PROTOCOL_ICON: Record<string, React.ReactNode> = {
 export function HomePage() {
   const { data: libraries = [], isLoading } = useLibraries()
   const createLib = useCreateLibrary()
+  const deleteLib = useDeleteLibrary()
   const syncLib = useSyncLibrary()
   const navigate = useNavigate()
   const [open, setOpen] = React.useState(false)
@@ -27,6 +29,7 @@ export function HomePage() {
   const [name, setName] = React.useState('')
   const [rootUri, setRootUri] = React.useState('')
   const [protocol, setProtocol] = React.useState('local')
+  const [toDelete, setToDelete] = React.useState<Library | null>(null)
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -96,16 +99,29 @@ export function HomePage() {
                       : '尚未同步'}
                   </p>
                 </Link>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="absolute right-2 top-2 opacity-0 transition-opacity group-hover:opacity-100"
-                  aria-label="同步"
-                  onClick={() => syncLib.mutate(lib.id)}
-                  disabled={syncLib.isPending}
-                >
-                  <RefreshCw className={cn('size-4', syncLib.isPending && 'animate-spin')} />
-                </Button>
+                <div className="absolute right-2 top-2 flex items-center gap-0.5">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="opacity-0 transition-opacity group-hover:opacity-100"
+                    aria-label="同步"
+                    title="同步"
+                    onClick={() => syncLib.mutate(lib.id)}
+                    disabled={syncLib.isPending}
+                  >
+                    <RefreshCw className={cn('size-4', syncLib.isPending && 'animate-spin')} />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="opacity-0 transition-opacity group-hover:opacity-100 hover:text-red-500"
+                    aria-label="删除阅读库"
+                    title="删除阅读库"
+                    onClick={() => setToDelete(lib)}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </div>
               </Card>
             ))}
           </div>
@@ -169,6 +185,26 @@ export function HomePage() {
           setBrowseOpen(false)
         }}
       />
+
+      {/* 删除阅读库确认 */}
+      <Dialog open={!!toDelete} onClose={() => setToDelete(null)} title="删除阅读库">
+        <p className="text-sm text-muted-foreground">
+          确定删除阅读库「{toDelete?.name}」吗？这只会移除其记录与索引，<span className="font-medium text-foreground">不会删除磁盘上的原始文件</span>。
+        </p>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setToDelete(null)}>取消</Button>
+          <Button
+            variant="destructive"
+            disabled={deleteLib.isPending}
+            onClick={() => {
+              if (!toDelete) return
+              deleteLib.mutate(toDelete.id, { onSuccess: () => setToDelete(null) })
+            }}
+          >
+            {deleteLib.isPending ? '删除中…' : '删除'}
+          </Button>
+        </div>
+      </Dialog>
     </div>
   )
 }
